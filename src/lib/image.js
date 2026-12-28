@@ -176,46 +176,128 @@ export function parseRunText(raw) {
     }
   }
 
-  // ---- duration: "1:56:27" or "56:27" (skipping pace-like hits) ----
+  // ---- duration ----
+  // Two families of candidates are collected TOGETHER (an "1h 35m" must not be
+  // skipped just because some MM:SS pattern also matched somewhere):
+  //   a) colon times: "1:56:27" / "56:27"  (pace values and clock times filtered out)
+  //   b) unit durations: "1h 35m" / "1h 56m 27s" / "1시간 35분" / "56m 27s" / "35분 20초"
+  // Then they are cross-checked against pace × distance so clock noise such as
+  // "Today at 8:14 AM" or the iOS status-bar "8:03" can never become the run time.
+  const lc = text.toLowerCase();
+  const firstNl = lc.indexOf('\n');
+  const onFirstLine = (idx) => firstNl === -1 || idx < firstNl;
+  const hasDurationLabel = (idx) => {
+    const before = lc.slice(Math.max(0, idx - 48), idx);
+    return /(?:\btime\b|\bduration\b|\belapsed\b|\bmoving\b|시간|소요)\s*[:=\-]?\s*$/.test(before);
+  };
+
+  const candidates = [];
+  const line1Bare = [];
+
+  // a) colon durations — skip pace values ("15:22 /mi") and clock times
   const timeRe = /(\d{1,2}):(\d{2})(?::(\d{2}))?/g;
   let tm;
-  const candidates = [];
-  while ((tm = timeRe.exec(lower))) {
-    const after = lower.slice(tm.index + tm[0].length, tm.index + tm[0].length + 14);
-    const before = lower.slice(Math.max(0, tm.index - 16), tm.index);
-    const looksLikePace = /^\s*\/?\s*(?:min\s*\/\s*)?(?:mi|mile|km)/.test(after) || /pace|페이스/.test(before);
+  while ((tm = timeRe.exec(lc))) {
+    const end = tm.index + tm[0].length;
+    const after = lc.slice(end, end + 16);
+    const before = lc.slice(Math.max(0, tm.index - 20), tm.index);
+    const hasSeconds = tm[3] != null;
+    const looksLikePace =
+      /^\s*(?:\/?\s*(?:min\s*)?\/?\s*(?:mi|mile|miles|km)\b|per\s+(?:mi|mile|km)\b)/.test(after) ||
+      /(?:pace|페이스)\s*[:=\-]?\s*$/.test(before);
     if (looksLikePace) continue;
-    if (tm[3] != null) {
-      const sec = Number(tm[1]) * 3600 + Number(tm[2]) * 60 + Number(tm[3]);
-      if (sec >= 60 && sec < 24 * 3600) candidates.push(sec);
-    } else {
-      const sec = Number(tm[1]) * 60 + Number(tm[2]);
-      if (sec >= 60 && sec <= 6 * 3600) candidates.push(sec);
-    }
+    // clock time: "8:14 AM" · "8:14 a.m." · "8:14 pm"
+    if (/^\s*(?:a\.?m\.?|p\.?m\.?)(?![a-z])/.test(after)) continue;
+    // clock time: "at 8:14" / "Today at 8:14" / "Yesterday at 8:14" / "오전 8:14" / "오후 8:14"
+    if (/(?:\bat|오전|오후)\s*$/.test(before)) continue;
+    const sec = hasSeconds
+      ? Number(tm[1]) * 3600 + Number(tm[2]) * 60 + Number(tm[3])
+      : Number(tm[1]) * 60 + Number(tm[2]);
+    const ok = hasSeconds ? sec >= 60 && sec < 24 * 3600 : sec >= 60 && sec <= 6 * 3600;
+    if (!ok) continue;
+    const cand = { sec, kind: 'colon', labeled: hasDurationLabel(tm.index), idx: tm.index };
+    // a bare MM:SS on the very first line is usually the phone's status-bar clock;
+    // keep it only as a last resort when nothing else matched.
+    if (!hasSeconds && onFirstLine(tm.index)) line1Bare.push(cand);
+    else candidates.push(cand);
   }
-  if (candidates.length) out.durationSec = Math.max(...candidates);
 
-  if (out.durationSec == null) {
-    // "1h 56m 27s" / "1시간 56분 27초" / "56m 27s"
-    let total = 0;
-    let any = false;
-    const h = lower.match(/(\d+(?:[.,]\d+)?)\s*(?:h|hr|hrs|hours?|시간)(?![a-z])/);
-    if (h) {
-      total += toNumber(h[1]) * 3600;
-      any = true;
-    }
-    const m = lower.match(/(\d+(?:[.,]\d+)?)\s*(?:minutes?|mins?|m|분)(?![a-z])/);
-    if (m) {
-      total += toNumber(m[1]) * 60;
-      any = true;
-    }
-    const s = lower.match(/(\d+(?:[.,]\d+)?)\s*(?:seconds?|secs?|s|초)(?![a-z])/);
-    if (s) {
-      total += toNumber(s[1]);
-      any = true;
-    }
-    if (any && total >= 30) out.durationSec = Math.round(total);
+  // b) explicit unit durations — number + unit, where the unit is not glued to a
+  // word (so "15:22 /mi"'s m, "8:14 am"'s m, "10k" and "8 mi" never match)
+  const unitRe = /(\d+(?:[.,]\d+)?)\s*(hours?|hrs?|h|시간|minutes?|mins?|m|분|seconds?|secs?|s|초)(?![a-z])/g;
+  const H_UNITS = new Set(['h', 'hr', 'hrs', 'hour', 'hours', '시간']);
+  const M_UNITS = new Set(['m', 'min', 'mins', 'minute', 'minutes', '분']);
+  const UNIT_MULT = { h: 3600, m: 60, s: 1 };
+  const UNIT_ORDER = { h: 0, m: 1, s: 2 };
+  const tokens = [];
+  let um;
+  while ((um = unitRe.exec(lc))) {
+    const prevCh = um.index > 0 ? lc[um.index - 1] : '';
+    if (prevCh && /[\d:.'"\/]/.test(prevCh)) continue; // tail of a colon-time / pace / decimal
+    const val = toNumber(um[1]);
+    if (!Number.isFinite(val) || val <= 0 || val >= 1000) continue;
+    const unit = um[2];
+    const kind = H_UNITS.has(unit) ? 'h' : M_UNITS.has(unit) ? 'm' : 's';
+    tokens.push({ kind, val, idx: um.index, end: um.index + um[0].length });
   }
+  // group adjacent tokens in descending order: h → m → s  ("1h 56m 27s")
+  const groups = [];
+  let grp = null;
+  for (const tok of tokens) {
+    const adjacent = grp && tok.idx - grp.end <= 4 && !lc.slice(grp.end, tok.idx).includes('\n');
+    const lastOrder = grp ? UNIT_ORDER[grp.kinds[grp.kinds.length - 1]] : 99;
+    if (grp && adjacent && UNIT_ORDER[tok.kind] > lastOrder && !grp.kinds.includes(tok.kind)) {
+      grp.sec += tok.val * UNIT_MULT[tok.kind];
+      grp.end = tok.end;
+      grp.kinds.push(tok.kind);
+    } else {
+      grp = {
+        sec: tok.val * UNIT_MULT[tok.kind],
+        start: tok.idx,
+        end: tok.end,
+        kinds: [tok.kind],
+      };
+      groups.push(grp);
+    }
+  }
+  for (const g of groups) {
+    if (g.sec < 30 || g.sec >= 24 * 3600) continue;
+    candidates.push({ sec: Math.round(g.sec), kind: 'explicit', labeled: hasDurationLabel(g.start), idx: g.start });
+  }
+
+  // promote deferred line-1 bare clock only when nothing better exists
+  if (!candidates.length && line1Bare.length) candidates.push(...line1Bare);
+
+  // Cross-check against expected duration from pace × distance
+  const expectedSec =
+    out.paceSec != null && out.distanceMi != null ? out.paceSec * out.distanceMi : null;
+  const expectedOk = expectedSec != null && expectedSec >= 60 && expectedSec < 24 * 3600;
+  const within = (c, frac) => expectedOk && Math.abs(c.sec - expectedSec) <= expectedSec * frac;
+  const pick = (list) =>
+    [...list].sort((a, b) => {
+      if (a.labeled !== b.labeled) return a.labeled ? -1 : 1;
+      if (expectedOk) {
+        const da = Math.abs(a.sec - expectedSec);
+        const db = Math.abs(b.sec - expectedSec);
+        if (da !== db) return da - db;
+      }
+      if (a.kind !== b.kind) return a.kind === 'explicit' ? -1 : 1;
+      return b.sec - a.sec;
+    })[0];
+
+  let picked = null;
+  if (expectedOk) {
+    const close = candidates.filter((c) => within(c, 0.15));
+    if (close.length) picked = pick(close);
+    if (!picked) {
+      const loose = candidates.filter((c) => within(c, 0.35));
+      if (loose.length) picked = pick(loose);
+    }
+    if (!picked) picked = { sec: expectedSec, kind: 'derived' };
+  } else if (candidates.length) {
+    picked = pick(candidates);
+  }
+  if (picked && picked.sec >= 30) out.durationSec = Math.round(picked.sec);
 
   // ---- calories: "892 Cal" · "892 kcal" · "Active Calories 892" ----
   const cal = lower.match(/(\d{2,5})\s*(?:cal|kcal|calories?|칼로리)/) || lower.match(/(?:active\s+)?calories[^0-9]{0,12}(\d{2,5})/);

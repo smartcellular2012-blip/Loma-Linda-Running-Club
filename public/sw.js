@@ -1,5 +1,5 @@
 /* Loma Linda Running Club — offline-first service worker (works at any sub-path) */
-const CACHE = 'llrc-cache-v12';
+const CACHE = 'llrc-cache-v13';
 
 // Everything is resolved relative to the folder that contains sw.js, so the
 // same file works at https://host/ and at https://host/loma-linda-running-club/.
@@ -21,13 +21,16 @@ const AVATAR_ASSETS = AVATAR_FILES.flatMap((n) => [
   `avatars/masks/${n}-pants.png?${AV}`,
 ]);
 
+const ICON_V = 'v=13';
 const CORE = [
   '',
   'index.html',
-  'manifest.json',
-  'icons/icon-192.png',
-  'icons/icon-512.png',
-  'icons/logo-mark.png',
+  `manifest.json?${ICON_V}`,
+  `icons/icon-192.png?${ICON_V}`,
+  `icons/icon-512.png?${ICON_V}`,
+  `icons/apple-touch-icon.png?${ICON_V}`,
+  `icons/favicon-32.png?${ICON_V}`,
+  `icons/logo-mark.png?${ICON_V}`,
   'icons/logo-full.png',
   ...AVATAR_ASSETS,
 ].map(abs);

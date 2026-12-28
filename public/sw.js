@@ -1,10 +1,25 @@
 /* Loma Linda Running Club — offline-first service worker (works at any sub-path) */
-const CACHE = 'llrc-cache-v4';
+const CACHE = 'llrc-cache-v5';
 
 // Everything is resolved relative to the folder that contains sw.js, so the
 // same file works at https://host/ and at https://host/loma-linda-running-club/.
 const BASE = new URL('./', self.location.href).href;
 const abs = (p) => new URL(p, BASE).href;
+
+const AV = 'v=5';
+const AVATAR_FILES = [
+  'female-1-long-wavy',
+  'female-2-bob-bangs',
+  'female-3-low-ponytail',
+  'male-1-side-pompadour',
+  'male-2-crew-cut',
+  'male-3-wavy-casual',
+];
+const AVATAR_ASSETS = AVATAR_FILES.flatMap((n) => [
+  `avatars/${n}.png?${AV}`,
+  `avatars/masks/${n}-top.png?${AV}`,
+  `avatars/masks/${n}-pants.png?${AV}`,
+]);
 
 const CORE = [
   '',
@@ -14,12 +29,7 @@ const CORE = [
   'icons/icon-512.png',
   'icons/logo-mark.png',
   'icons/logo-full.png',
-  'avatars/female-1-long-wavy.png',
-  'avatars/female-2-bob-bangs.png',
-  'avatars/female-3-low-ponytail.png',
-  'avatars/male-1-side-pompadour.png',
-  'avatars/male-2-crew-cut.png',
-  'avatars/male-3-wavy-casual.png',
+  ...AVATAR_ASSETS,
 ].map(abs);
 
 self.addEventListener('install', (event) => {

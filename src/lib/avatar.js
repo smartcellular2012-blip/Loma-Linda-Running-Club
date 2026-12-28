@@ -51,6 +51,8 @@ export const BG_COLORS = [
 ];
 
 // 6 generated runner illustrations: 3 female + 3 male, each a distinct hairstyle.
+export const ASSET_VERSION = 5;
+
 export const VARIANTS = {
   female: [
     {
@@ -140,10 +142,14 @@ export function getVariant(avatar) {
 }
 
 export function variantAssets(variant) {
+  // Cache-busting version: bump together with the service worker CACHE name
+  // whenever avatar art or tint masks are regenerated, so a device that still
+  // holds the previous avatar/mask pair can never mix old and new assets.
+  const v = ASSET_VERSION;
   return {
-    image: asset(variant.image),
-    topMask: asset(variant.topMask),
-    pantsMask: asset(variant.pantsMask),
+    image: asset(`${variant.image}?v=${v}`),
+    topMask: asset(`${variant.topMask}?v=${v}`),
+    pantsMask: asset(`${variant.pantsMask}?v=${v}`),
   };
 }
 

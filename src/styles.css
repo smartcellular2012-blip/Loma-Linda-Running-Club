@@ -3114,12 +3114,18 @@ button.podium-slot:active {
 
 .mstat-hero-avatar {
   position: absolute;
-  right: 4px;
-  bottom: -12px;
-  width: min(46%, 210px);
+  right: 6px;
+  bottom: 8px;
+  /* Height is driven by the banner so the whole runner (hair to shoes) always
+     fits with clear top/bottom margin, at phone and desktop widths alike. */
+  height: calc(100% - 16px);
+  width: auto;
   aspect-ratio: 3 / 4;
   z-index: 1;
   pointer-events: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
 }
 
 .mstat-hero-avatar .avatar,
@@ -3128,6 +3134,13 @@ button.podium-slot:active {
   height: 100%;
   aspect-ratio: 3 / 4;
   border-radius: 0;
+  overflow: visible;
+  box-shadow: none;
+}
+
+.mstat-hero-avatar .avatar-img {
+  object-fit: contain;
+  object-position: bottom center;
 }
 
 /* ---- KPI grid ---- */
@@ -3822,6 +3835,15 @@ button.podium-slot:active {
 
   .avatar-hero {
     width: 128px;
+  }
+
+  .mstat-hero-avatar {
+    /* On phones size from the width instead, so the runner never overlaps the
+       hero copy and still shows head-to-toe. */
+    width: min(44%, 150px);
+    height: auto;
+    right: 4px;
+    bottom: 6px;
   }
 
   .mystat-hero {

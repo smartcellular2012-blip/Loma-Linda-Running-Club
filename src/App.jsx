@@ -312,6 +312,7 @@ export default function App() {
                   me={member}
                   api={api}
                   showToast={showToast}
+                  members={data.members}
                 />
               ) : null}
 

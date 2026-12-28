@@ -2311,6 +2311,184 @@ code {
   transform: scale(0.97);
 }
 
+/* Orange "(Please check if you can come)" suffix on Regular Run & LSD titles */
+.program-title-note {
+  color: #f97316;
+  font-size: 12.5px;
+  font-weight: 650;
+  letter-spacing: 0;
+}
+
+[data-theme='dark'] .program-title-note {
+  color: #fb923c;
+}
+
+/* Weekly attendance (Going / Canceled) — Regular Run & LSD */
+.program-rsvp {
+  gap: 8px;
+}
+
+.rsvp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rsvp-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--card-shadow-sm);
+}
+
+.rsvp-row.is-canceled {
+  background: var(--danger-soft);
+  box-shadow: none;
+}
+
+.rsvp-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rsvp-date {
+  font-size: 13px;
+  font-weight: 750;
+  line-height: 1.3;
+  color: var(--text);
+}
+
+.rsvp-canceled-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.rsvp-reason {
+  font-size: 12.5px;
+  font-weight: 650;
+  line-height: 1.35;
+  color: var(--danger);
+  word-break: break-word;
+}
+
+.rsvp-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.rsvp-going-btn,
+.rsvp-count-btn,
+.rsvp-cancel-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 750;
+  line-height: 1;
+  white-space: nowrap;
+  transition: transform 0.12s ease, opacity 0.15s ease;
+}
+
+.rsvp-going-btn:active,
+.rsvp-count-btn:active,
+.rsvp-cancel-btn:active {
+  transform: scale(0.97);
+}
+
+.rsvp-going-btn {
+  background: var(--surface-2);
+  color: var(--text);
+  box-shadow: var(--inset-shadow);
+}
+
+.rsvp-going-btn.is-on {
+  background: linear-gradient(135deg, var(--accent), var(--accent-strong));
+  color: #fff;
+  box-shadow: 0 5px 12px rgba(239, 91, 58, 0.3);
+}
+
+.rsvp-going-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.rsvp-count-btn {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+[data-theme='dark'] .rsvp-count-btn {
+  color: #ff9478;
+}
+
+.rsvp-cancel-btn {
+  margin-left: auto;
+  padding: 0 11px;
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+/* Going names modal & Cancel modal */
+.rsvp-modal-date {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+[data-theme='dark'] .rsvp-modal-date {
+  color: #ff9478;
+}
+
+.rsvp-names-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.rsvp-name-row {
+  padding: 11px 2px;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text);
+  border-bottom: 1px solid var(--border);
+}
+
+.rsvp-name-row:last-child {
+  border-bottom: none;
+}
+
+.rsvp-names-empty {
+  padding: 8px 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
 /* ---------------- Ranking ---------------- */
 .period-tabs {
   display: flex;

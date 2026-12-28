@@ -132,6 +132,8 @@ function demoSeedData() {
       },
     ],
     program_notes: [],
+    session_rsvps: [],
+    session_status: [],
   };
 }
 
@@ -150,6 +152,8 @@ function demoDb() {
         if (!Array.isArray(demoCache.reactions)) demoCache.reactions = [];
         if (!Array.isArray(demoCache.announcements)) demoCache.announcements = [];
         if (!Array.isArray(demoCache.program_notes)) demoCache.program_notes = [];
+        if (!Array.isArray(demoCache.session_rsvps)) demoCache.session_rsvps = [];
+        if (!Array.isArray(demoCache.session_status)) demoCache.session_status = [];
         return demoCache;
       }
     }
@@ -384,6 +388,57 @@ const demoApi = {
     else db.program_notes.push(row);
     demoSave();
     return row;
+  },
+
+  // Weekly attendance RSVP (Program tab → Regular Run / LSD, session_key = 'regular:YYYY-MM-DD')
+  async getSessionRsvps() {
+    const db = demoDb();
+    return [...(db.session_rsvps || [])];
+  },
+
+  async setRsvp(sessionKey, memberId, going) {
+    const db = demoDb();
+    if (!Array.isArray(db.session_rsvps)) db.session_rsvps = [];
+    if (going) {
+      const exists = db.session_rsvps.some((r) => r.session_key === sessionKey && r.member_id === memberId);
+      if (!exists) {
+        db.session_rsvps.push({ session_key: sessionKey, member_id: memberId, created_at: new Date().toISOString() });
+      }
+    } else {
+      db.session_rsvps = db.session_rsvps.filter((r) => !(r.session_key === sessionKey && r.member_id === memberId));
+    }
+    demoSave();
+    return true;
+  },
+
+  async getSessionStatus() {
+    const db = demoDb();
+    return [...(db.session_status || [])];
+  },
+
+  async setSessionStatus(sessionKey, { is_canceled, reason, updated_by }) {
+    const db = demoDb();
+    if (!Array.isArray(db.session_status)) db.session_status = [];
+    const row = {
+      session_key: String(sessionKey),
+      is_canceled: Boolean(is_canceled),
+      reason: String(reason || '').trim(),
+      updated_by: String(updated_by || ''),
+      updated_at: new Date().toISOString(),
+    };
+    const idx = db.session_status.findIndex((r) => r.session_key === row.session_key);
+    if (idx >= 0) db.session_status[idx] = row;
+    else db.session_status.push(row);
+    demoSave();
+    return row;
+  },
+
+  async clearSessionStatus(sessionKey) {
+    const db = demoDb();
+    if (!Array.isArray(db.session_status)) db.session_status = [];
+    db.session_status = db.session_status.filter((r) => r.session_key !== sessionKey);
+    demoSave();
+    return true;
   },
 
   async changePassword(memberId, current, next) {
@@ -625,6 +680,62 @@ const supabaseApi = {
     const { data, error } = await sb().from('program_notes').upsert(row, { onConflict: 'id' }).select().single();
     if (error) throw error;
     return data;
+  },
+
+  // Weekly attendance RSVP (tables: public.session_rsvps / public.session_status)
+  async getSessionRsvps() {
+    const { data, error } = await sb().from('session_rsvps').select('session_key,member_id,created_at');
+    if (error) throw error;
+    return data || [];
+  },
+
+  async setRsvp(sessionKey, memberId, going) {
+    if (going) {
+      // session_rsvps is granted select/insert/delete only — insert and ignore
+      // the duplicate-key error (23505) if the member is already Going.
+      const { error } = await sb()
+        .from('session_rsvps')
+        .insert({ session_key: sessionKey, member_id: memberId });
+      if (error && error.code !== '23505') throw error;
+    } else {
+      const { error } = await sb()
+        .from('session_rsvps')
+        .delete()
+        .match({ session_key: sessionKey, member_id: memberId });
+      if (error) throw error;
+    }
+    return true;
+  },
+
+  async getSessionStatus() {
+    const { data, error } = await sb()
+      .from('session_status')
+      .select('session_key,is_canceled,reason,updated_by,updated_at');
+    if (error) throw error;
+    return data || [];
+  },
+
+  async setSessionStatus(sessionKey, { is_canceled, reason, updated_by }) {
+    const row = {
+      session_key: String(sessionKey),
+      is_canceled: Boolean(is_canceled),
+      reason: String(reason || '').trim(),
+      updated_by: String(updated_by || ''),
+      updated_at: new Date().toISOString(),
+    };
+    const { data, error } = await sb()
+      .from('session_status')
+      .upsert(row, { onConflict: 'session_key' })
+      .select()
+      .single();
+    if (error) throw error;
+    return data;
+  },
+
+  async clearSessionStatus(sessionKey) {
+    const { error } = await sb().from('session_status').delete().eq('session_key', sessionKey);
+    if (error) throw error;
+    return true;
   },
 
   async changePassword(memberId, current, next) {

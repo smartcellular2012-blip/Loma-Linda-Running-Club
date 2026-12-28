@@ -1948,6 +1948,204 @@ code {
   margin-top: -2px;
 }
 
+/* Whole hero is a toggle button that reveals the race-prep schedule */
+.race-toggle {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.race-toggle .race-label,
+.race-toggle .race-name,
+.race-toggle .race-date,
+.race-toggle .race-d,
+.race-toggle .race-weeks,
+.race-toggle .race-note,
+.race-toggle .race-progress {
+  display: block;
+}
+
+.race-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 16px;
+}
+
+.race-cue {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 2px;
+  padding: 9px 12px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  box-shadow: var(--inset-shadow);
+  color: var(--accent-strong);
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.race-schedule {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 2px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.race-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px 11px 14px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--surface-2);
+  box-shadow: var(--inset-shadow);
+  color: var(--text);
+  text-align: left;
+  transition: transform 0.12s ease;
+}
+
+.race-row:active {
+  transform: scale(0.985);
+}
+
+.race-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.race-row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.race-row-date {
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: var(--accent-strong);
+  white-space: nowrap;
+}
+
+.race-row-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.race-row-pencil {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  color: var(--muted);
+  background: var(--surface);
+}
+
+.race-row-pencil.is-set {
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+}
+
+.race-row > .icon {
+  flex: none;
+  color: var(--muted);
+}
+
+.race-row.has-note > .icon {
+  color: var(--accent-strong);
+}
+
+/* Race-prep detail modal */
+.race-modal-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.race-modal-date {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.race-modal-title {
+  font-size: 16.5px;
+  font-weight: 800;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
+.note-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 13px 14px;
+  border-radius: 16px;
+  background: var(--surface-2);
+  box-shadow: var(--inset-shadow);
+}
+
+.note-block-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent-strong);
+}
+
+.note-content {
+  font-size: 14px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.note-empty {
+  font-size: 13.5px;
+  color: var(--muted);
+  font-style: italic;
+}
+
+.note-meta {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.note-textarea {
+  min-height: 110px;
+  background: var(--surface);
+}
+
 .program-card {
   padding: 0;
   overflow: hidden;

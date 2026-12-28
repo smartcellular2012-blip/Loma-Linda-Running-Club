@@ -303,7 +303,17 @@ export default function App() {
                 />
               ) : null}
 
-              {tab === 'program' ? <ProgramTab t={t} lang={lang} now={now} ads={data.ads} /> : null}
+              {tab === 'program' ? (
+                <ProgramTab
+                  t={t}
+                  lang={lang}
+                  now={now}
+                  ads={data.ads}
+                  me={member}
+                  api={api}
+                  showToast={showToast}
+                />
+              ) : null}
 
               {tab === 'ranking' ? <RankingTab data={data} me={member} t={t} lang={lang} now={now} onOpenMember={openMemberStat} /> : null}
 

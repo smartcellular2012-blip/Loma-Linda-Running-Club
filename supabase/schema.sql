@@ -89,6 +89,16 @@ create table if not exists public.comments (
 );
 create index if not exists comments_run_idx on public.comments (run_id);
 
+-- Race-prep notes written by the Coach (Program tab → OC Half Marathon schedule).
+-- id is the milestone key: build_7_9, build_10_plus, taper_no_carb,
+-- carb_load, bib_pickup, race_day.
+create table if not exists public.program_notes (
+  id         text primary key,
+  content    text not null default '',
+  updated_by text not null default '',
+  updated_at timestamptz not null default now()
+);
+
 -- ------------------------------------------------------------
 -- 2. Row Level Security (lightweight club app — no Supabase Auth)
 --    The site is shared inside the club; members sign in with
@@ -100,6 +110,7 @@ alter table public.announcements enable row level security;
 alter table public.reactions     enable row level security;
 alter table public.comments      enable row level security;
 alter table public.ads           enable row level security;
+alter table public.program_notes enable row level security;
 
 drop policy if exists "llrc members read"   on public.members;
 drop policy if exists "llrc members update" on public.members;
@@ -123,6 +134,9 @@ create policy "llrc comments all" on public.comments for all using (true) with c
 drop policy if exists "llrc ads all" on public.ads;
 create policy "llrc ads all" on public.ads for all using (true) with check (true);
 
+drop policy if exists "llrc program notes all" on public.program_notes;
+create policy "llrc program notes all" on public.program_notes for all using (true) with check (true);
+
 -- Table privileges: members.password_hash must never be readable by the browser.
 revoke all on public.members from anon, authenticated;
 grant select (id, name, role, gender, variant, hair, top_color, pants_color, bg_color, is_live, live_since, created_at)
@@ -136,6 +150,7 @@ grant select, insert, update, delete on public.announcements to anon, authentica
 grant select, insert, delete         on public.reactions     to anon, authenticated;
 grant select, insert, delete         on public.comments      to anon, authenticated;
 grant select, insert, update, delete on public.ads           to anon, authenticated;
+grant select, insert, update, delete on public.program_notes to anon, authenticated;
 
 -- ------------------------------------------------------------
 -- 3. Safe member JSON (never exposes password_hash)

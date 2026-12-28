@@ -131,6 +131,7 @@ function demoSeedData() {
         updated_at: '2026-12-27T20:00:00.000Z',
       },
     ],
+    program_notes: [],
   };
 }
 
@@ -148,6 +149,7 @@ function demoDb() {
         if (!Array.isArray(demoCache.comments)) demoCache.comments = [];
         if (!Array.isArray(demoCache.reactions)) demoCache.reactions = [];
         if (!Array.isArray(demoCache.announcements)) demoCache.announcements = [];
+        if (!Array.isArray(demoCache.program_notes)) demoCache.program_notes = [];
         return demoCache;
       }
     }
@@ -360,6 +362,28 @@ const demoApi = {
     db.ads = db.ads.filter((a) => a.id !== id);
     demoSave();
     return true;
+  },
+
+  // Race-prep notes for the Program tab (keyed by milestone id)
+  async getProgramNotes() {
+    const db = demoDb();
+    return [...(db.program_notes || [])];
+  },
+
+  async saveProgramNote(id, content, updatedBy) {
+    const db = demoDb();
+    if (!Array.isArray(db.program_notes)) db.program_notes = [];
+    const row = {
+      id: String(id),
+      content: String(content || ''),
+      updated_by: String(updatedBy || ''),
+      updated_at: new Date().toISOString(),
+    };
+    const idx = db.program_notes.findIndex((n) => n.id === row.id);
+    if (idx >= 0) db.program_notes[idx] = row;
+    else db.program_notes.push(row);
+    demoSave();
+    return row;
   },
 
   async changePassword(memberId, current, next) {
@@ -582,6 +606,25 @@ const supabaseApi = {
     const { error } = await sb().from('ads').delete().eq('id', id);
     if (error) throw error;
     return true;
+  },
+
+  // Race-prep notes for the Program tab (table: public.program_notes)
+  async getProgramNotes() {
+    const { data, error } = await sb().from('program_notes').select('id,content,updated_by,updated_at');
+    if (error) throw error;
+    return data || [];
+  },
+
+  async saveProgramNote(id, content, updatedBy) {
+    const row = {
+      id: String(id),
+      content: String(content || ''),
+      updated_by: String(updatedBy || ''),
+      updated_at: new Date().toISOString(),
+    };
+    const { data, error } = await sb().from('program_notes').upsert(row, { onConflict: 'id' }).select().single();
+    if (error) throw error;
+    return data;
   },
 
   async changePassword(memberId, current, next) {

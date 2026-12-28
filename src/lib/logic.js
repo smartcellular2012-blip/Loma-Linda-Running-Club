@@ -32,16 +32,59 @@ const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep'
 const DOW_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const DOW_KO = ['일', '월', '화', '수', '목', '금', '토'];
 
+// Club timezone (Loma Linda, CA). ISO timestamps (created_at, live_since, …)
+// are shown as Pacific wall-clock dates so a 6:32 PM PT signup saved as
+// 2026-12-28T02:32Z reads "Dec 27, 2026" — not the next UTC day.
+export const CLUB_TIMEZONE = 'America/Los_Angeles';
+
+const CLUB_PARTS_FMT = new Intl.DateTimeFormat('en-US', {
+  timeZone: CLUB_TIMEZONE,
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  weekday: 'short',
+  hourCycle: 'h23',
+});
+
+function clubParts(value) {
+  const d = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(d.getTime())) return null;
+  const out = {};
+  for (const p of CLUB_PARTS_FMT.formatToParts(d)) out[p.type] = p.value;
+  return {
+    year: Number(out.year),
+    month: Number(out.month),
+    day: Number(out.day),
+    hour: Number(out.hour),
+    minute: Number(out.minute),
+    dow: DOW_EN.indexOf(out.weekday),
+  };
+}
+
+function isPlainDateStr(v) {
+  return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.trim());
+}
+
 export function fmtDateShort(dateStr, lang = 'en') {
   const d = dateStr instanceof Date ? dateStr : parseDateStr(dateStr);
   if (lang === 'ko') return `${d.getMonth() + 1}월 ${d.getDate()}일`;
   return `${MONTHS_EN[d.getMonth()]} ${d.getDate()}`;
 }
 
+// Plain calendar dates ("2026-12-27") stay calendar dates; ISO timestamps
+// ("2026-12-28T02:32:18Z") are converted to the club's Pacific date first.
 export function fmtDateFull(dateStr, lang = 'en') {
-  const d = dateStr instanceof Date ? dateStr : parseDateStr(dateStr);
-  if (lang === 'ko') return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일`;
-  return `${MONTHS_EN[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+  if (isPlainDateStr(dateStr)) {
+    const d = parseDateStr(dateStr);
+    if (lang === 'ko') return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일`;
+    return `${MONTHS_EN[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+  }
+  const p = clubParts(dateStr);
+  if (!p) return '';
+  if (lang === 'ko') return `${p.year}년 ${p.month}월 ${p.day}일`;
+  return `${MONTHS_EN[p.month - 1]} ${p.day}, ${p.year}`;
 }
 
 export function fmtDateDow(date, lang = 'en') {
@@ -50,19 +93,19 @@ export function fmtDateDow(date, lang = 'en') {
   return `${MONTHS_EN[d.getMonth()]} ${d.getDate()} (${DOW_EN[d.getDay()]})`;
 }
 
-// "2026-12-01T16:00:00Z" → "Dec 2026" / "2026년 12월"
+// "2026-12-01T16:00:00Z" → "Dec 2026" / "2026년 12월" (in club/Pacific time)
 export function fmtMonthYear(value, lang = 'en') {
-  const d = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(d.getTime())) return '';
-  if (lang === 'ko') return `${d.getFullYear()}년 ${d.getMonth() + 1}월`;
-  return `${MONTHS_EN[d.getMonth()]} ${d.getFullYear()}`;
+  const p = clubParts(value);
+  if (!p) return '';
+  if (lang === 'ko') return `${p.year}년 ${p.month}월`;
+  return `${MONTHS_EN[p.month - 1]} ${p.year}`;
 }
 
 export function fmtDateTimeShort(iso, lang = 'en') {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  if (lang === 'ko') return `${d.getMonth() + 1}월 ${d.getDate()}일 ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
-  return `${MONTHS_EN[d.getMonth()]} ${d.getDate()}, ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  const p = clubParts(iso);
+  if (!p) return '';
+  if (lang === 'ko') return `${p.month}월 ${p.day}일 ${pad2(p.hour)}:${pad2(p.minute)}`;
+  return `${MONTHS_EN[p.month - 1]} ${p.day}, ${pad2(p.hour)}:${pad2(p.minute)}`;
 }
 
 export function fmtDuration(sec) {

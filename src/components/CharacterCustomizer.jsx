@@ -6,7 +6,10 @@ import {
   TOP_COLORS,
   PANTS_COLORS,
   BG_COLORS,
-  VARIANTS,
+  CHARACTER_COUNT,
+  DEFAULT_HAIR,
+  hairstylesFor,
+  buildVariant,
   normalizeAvatar,
   variantName,
   colorName,
@@ -65,23 +68,28 @@ function Swatches({ palette, valueHex, onPick, lang, labelKey, t }) {
 
 export default function CharacterCustomizer({ value, onChange, t, lang }) {
   const av = normalizeAvatar(value);
-  const variants = VARIANTS[av.gender];
+  const hairstyles = hairstylesFor(av.gender);
+  const current = buildVariant(av.gender, av.variant, av.hair);
 
   const set = (patch) => onChange({ ...av, ...patch });
 
+  // Switching gender keeps the character number (1-3, clamped) and resets the
+  // hairstyle to the new gender's default.
   const setGender = (gender) => {
-    const list = VARIANTS[gender];
-    const idx = Math.min(list.length - 1, av.variant - 1);
-    set({ gender, variant: idx + 1, hair: list[idx].id });
+    const variant = Math.min(CHARACTER_COUNT, Math.max(1, av.variant));
+    set({ gender, variant, hair: DEFAULT_HAIR[gender] });
   };
 
-  const setVariant = (i) => set({ variant: i + 1, hair: variants[i].id });
+  // Character (person) and hairstyle are independent: changing one keeps the
+  // other selected.
+  const setVariant = (i) => set({ variant: i + 1 });
+  const setHair = (hairId) => set({ hair: hairId });
 
   return (
     <div className="customizer">
       <div className="customizer-preview">
         <Avatar avatar={av} size="hero" alt={t('common.preview')} />
-        <div className="customizer-preview-name">{variantName(variants[av.variant - 1], lang)}</div>
+        <div className="customizer-preview-name">{variantName(current, lang)}</div>
       </div>
 
       <div className="customizer-controls">
@@ -101,18 +109,18 @@ export default function CharacterCustomizer({ value, onChange, t, lang }) {
         <div className="customizer-field">
           <span className="field-label">{t('avatar.variant')}</span>
           <div className="variant-grid">
-            {variants.map((v, i) => {
+            {Array.from({ length: CHARACTER_COUNT }, (_, i) => {
               const selected = av.variant === i + 1;
               return (
                 <button
-                  key={v.id}
+                  key={`${av.gender}-${i + 1}`}
                   type="button"
                   className={`variant-card ${selected ? 'is-selected' : ''}`}
                   onClick={() => setVariant(i)}
                   aria-pressed={selected}
-                  title={variantName(v, lang)}
+                  title={t('avatar.variantN', { n: i + 1 })}
                 >
-                  <Avatar avatar={{ ...av, variant: i + 1, hair: v.id }} size="variant" />
+                  <Avatar avatar={{ ...av, variant: i + 1 }} size="variant" />
                   <span className="variant-card-label">
                     {selected ? `✓ ${t('common.selected')}` : t('avatar.variantN', { n: i + 1 })}
                   </span>
@@ -125,17 +133,17 @@ export default function CharacterCustomizer({ value, onChange, t, lang }) {
         <div className="customizer-field">
           <span className="field-label">{t('avatar.hair')}</span>
           <div className="chip-row">
-            {variants.map((v, i) => {
-              const selected = av.variant === i + 1;
+            {hairstyles.map((h) => {
+              const selected = av.hair === h.id;
               return (
                 <button
-                  key={v.id}
+                  key={h.id}
                   type="button"
                   className={`chip ${selected ? 'is-active' : ''}`}
-                  onClick={() => setVariant(i)}
+                  onClick={() => setHair(h.id)}
                   aria-pressed={selected}
                 >
-                  {variantName(v, lang)}
+                  {variantName(buildVariant(av.gender, av.variant, h.id), lang)}
                 </button>
               );
             })}

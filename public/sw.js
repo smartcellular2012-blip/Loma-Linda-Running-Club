@@ -1,20 +1,20 @@
 /* Loma Linda Running Club — offline-first service worker (works at any sub-path) */
-const CACHE = 'llrc-cache-v7';
+const CACHE = 'llrc-cache-v8';
 
 // Everything is resolved relative to the folder that contains sw.js, so the
 // same file works at https://host/ and at https://host/loma-linda-running-club/.
 const BASE = new URL('./', self.location.href).href;
 const abs = (p) => new URL(p, BASE).href;
 
-const AV = 'v=7';
-const AVATAR_FILES = [
-  'female-1-long-wavy',
-  'female-2-bob-bangs',
-  'female-3-low-ponytail',
-  'male-1-side-pompadour',
-  'male-2-crew-cut',
-  'male-3-wavy-casual',
-];
+const AV = 'v=8';
+const HAIRS = {
+  female: ['long-wavy', 'bob-bangs', 'low-ponytail'],
+  male: ['side-pompadour', 'crew-cut', 'wavy-casual'],
+};
+// 3 characters x 3 hairstyles per gender = 18 avatars, each with 2 masks.
+const AVATAR_FILES = ['female', 'male'].flatMap((g) =>
+  [1, 2, 3].flatMap((v) => HAIRS[g].map((h) => `${g}-${v}-${h}`))
+);
 const AVATAR_ASSETS = AVATAR_FILES.flatMap((n) => [
   `avatars/${n}.png?${AV}`,
   `avatars/masks/${n}-top.png?${AV}`,

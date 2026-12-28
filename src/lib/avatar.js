@@ -1,6 +1,6 @@
 import { asset } from './asset';
 
-// 10 outfit colors (used for both top and pants)
+// 11 outfit colors (used for both top and pants)
 export const TOP_COLORS = [
   { key: 'red', hex: '#e53935', en: 'Red', ko: '빨강' },
   { key: 'yellow', hex: '#fbc02d', en: 'Yellow', ko: '노랑' },
@@ -51,63 +51,27 @@ export const BG_COLORS = [
   { key: 'blue-grey', hex: '#d6dee8', en: 'Blue grey', ko: '블루 그레이' },
 ];
 
-// 6 generated runner illustrations: 3 female + 3 male, each a distinct hairstyle.
-export const ASSET_VERSION = 7;
+// 18 generated runner illustrations: 3 characters x 3 hairstyles for female
+// (and the same for male). The person/face (`variant` 1-3) and the hairstyle
+// (`hair`) are independent — the image file is `<gender>-<variant>-<hair>.png`.
+export const ASSET_VERSION = 8;
 
-export const VARIANTS = {
+export const CHARACTER_COUNT = 3;
+
+export const HAIRSTYLES = {
   female: [
-    {
-      id: 'long-wavy',
-      image: 'avatars/female-1-long-wavy.png',
-      topMask: 'avatars/masks/female-1-long-wavy-top.png',
-      pantsMask: 'avatars/masks/female-1-long-wavy-pants.png',
-      en: 'Long wavy',
-      ko: '긴 웨이브',
-    },
-    {
-      id: 'bob-bangs',
-      image: 'avatars/female-2-bob-bangs.png',
-      topMask: 'avatars/masks/female-2-bob-bangs-top.png',
-      pantsMask: 'avatars/masks/female-2-bob-bangs-pants.png',
-      en: 'Bob with bangs',
-      ko: '단발 + 앞머리',
-    },
-    {
-      id: 'low-ponytail',
-      image: 'avatars/female-3-low-ponytail.png',
-      topMask: 'avatars/masks/female-3-low-ponytail-top.png',
-      pantsMask: 'avatars/masks/female-3-low-ponytail-pants.png',
-      en: 'Low ponytail',
-      ko: '낮은 포니테일',
-    },
+    { id: 'long-wavy', en: 'Long wavy', ko: '긴 웨이브' },
+    { id: 'bob-bangs', en: 'Bob with bangs', ko: '단발 + 앞머리' },
+    { id: 'low-ponytail', en: 'Low ponytail', ko: '낮은 포니테일' },
   ],
   male: [
-    {
-      id: 'side-pompadour',
-      image: 'avatars/male-1-side-pompadour.png',
-      topMask: 'avatars/masks/male-1-side-pompadour-top.png',
-      pantsMask: 'avatars/masks/male-1-side-pompadour-pants.png',
-      en: 'Side-part pompadour',
-      ko: '옆가르마 포마드',
-    },
-    {
-      id: 'crew-cut',
-      image: 'avatars/male-2-crew-cut.png',
-      topMask: 'avatars/masks/male-2-crew-cut-top.png',
-      pantsMask: 'avatars/masks/male-2-crew-cut-pants.png',
-      en: 'Short crew cut',
-      ko: '짧은 크루컷',
-    },
-    {
-      id: 'wavy-casual',
-      image: 'avatars/male-3-wavy-casual.png',
-      topMask: 'avatars/masks/male-3-wavy-casual-top.png',
-      pantsMask: 'avatars/masks/male-3-wavy-casual-pants.png',
-      en: 'Wavy casual',
-      ko: '웨이브 캐주얼',
-    },
+    { id: 'side-pompadour', en: 'Side-part pompadour', ko: '옆가르마 포마드' },
+    { id: 'crew-cut', en: 'Short crew cut', ko: '짧은 크루컷' },
+    { id: 'wavy-casual', en: 'Wavy casual', ko: '웨이브 캐주얼' },
   ],
 };
+
+export const DEFAULT_HAIR = { female: 'long-wavy', male: 'side-pompadour' };
 
 export const DEFAULT_AVATAR = {
   gender: 'female',
@@ -118,19 +82,44 @@ export const DEFAULT_AVATAR = {
   bg_color: '#ffffff',
 };
 
+export function hairstylesFor(gender) {
+  return HAIRSTYLES[gender === 'male' ? 'male' : 'female'];
+}
+
+// The image + tint-mask set for one character (variant 1-3) wearing one hair.
+export function buildVariant(gender, variant, hairId) {
+  const g = gender === 'male' ? 'male' : 'female';
+  const list = hairstylesFor(g);
+  const v = Math.min(CHARACTER_COUNT, Math.max(1, Math.round(Number(variant) || 1)));
+  const h = list.find((x) => x.id === hairId) || list.find((x) => x.id === DEFAULT_HAIR[g]) || list[0];
+  const base = `${g}-${v}-${h.id}`;
+  return {
+    id: h.id,
+    key: base,
+    gender: g,
+    variant: v,
+    image: `avatars/${base}.png`,
+    topMask: `avatars/masks/${base}-top.png`,
+    pantsMask: `avatars/masks/${base}-pants.png`,
+    en: h.en,
+    ko: h.ko,
+  };
+}
+
 export function normalizeAvatar(a) {
   const src = a || {};
   const gender = src.gender === 'male' ? 'male' : 'female';
-  const list = VARIANTS[gender];
-  let idx = Math.min(list.length - 1, Math.max(0, (Number(src.variant) || 1) - 1));
-  if (src.hair) {
-    const byHair = list.findIndex((v) => v.id === src.hair);
-    if (byHair >= 0) idx = byHair;
-  }
+  const list = hairstylesFor(gender);
+  const rawVariant = Number(src.variant);
+  const variant = Math.min(CHARACTER_COUNT, Math.max(1, Number.isFinite(rawVariant) ? Math.round(rawVariant) : 1));
+  // Keep `variant` (the person) and `hair` (the hairstyle) independent. A
+  // missing or unknown hair falls back to that gender's default hairstyle —
+  // never to the old "hair implies variant" mapping.
+  const hair = list.some((h) => h.id === src.hair) ? src.hair : DEFAULT_HAIR[gender];
   return {
     gender,
-    variant: idx + 1,
-    hair: list[idx].id,
+    variant,
+    hair,
     top_color: src.top_color || DEFAULT_AVATAR.top_color,
     pants_color: src.pants_color || DEFAULT_AVATAR.pants_color,
     bg_color: src.bg_color || DEFAULT_AVATAR.bg_color,
@@ -139,7 +128,7 @@ export function normalizeAvatar(a) {
 
 export function getVariant(avatar) {
   const norm = normalizeAvatar(avatar);
-  return VARIANTS[norm.gender][norm.variant - 1];
+  return buildVariant(norm.gender, norm.variant, norm.hair);
 }
 
 export function variantAssets(variant) {
@@ -156,6 +145,14 @@ export function variantAssets(variant) {
 
 export function variantName(variant, lang) {
   return lang === 'ko' ? variant.ko : variant.en;
+}
+
+// Hair label for a gender + hair id (used by the customizer chips).
+export function hairName(gender, hairId, lang) {
+  const list = hairstylesFor(gender);
+  const h = list.find((x) => x.id === hairId);
+  if (!h) return String(hairId || '');
+  return lang === 'ko' ? h.ko : h.en;
 }
 
 const ALL_NAMED_COLORS = [...BG_COLORS, ...TOP_COLORS];

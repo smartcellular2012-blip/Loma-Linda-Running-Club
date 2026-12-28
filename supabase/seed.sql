@@ -12,19 +12,19 @@ insert into public.members (id, name, password_hash, role, gender, variant, hair
 values
   ('a0000000-0000-4000-8000-000000000001', 'Tom Hong',
    extensions.crypt('1234', extensions.gen_salt('bf')),
-   'coach', 'male', 1, 'side-pompadour', '#1c1c1e', '#1c1c1e', '#e5e7eb', '2026-12-01T08:00:00-08:00'),
+   'coach', 'male', 1, 'side-pompadour', '#1c1c1e', '#1c1c1e', '#e5e7eb', '2026-12-27T08:00:00-08:00'),
 
   ('a0000000-0000-4000-8000-000000000002', 'Gina Kim',
    extensions.crypt('1234', extensions.gen_salt('bf')),
-   'member', 'female', 3, 'low-ponytail', '#ff9d85', '#1c1c1e', '#fde2e4', '2026-12-01T08:05:00-08:00'),
+   'member', 'female', 3, 'low-ponytail', '#ff9d85', '#1c1c1e', '#fde2e4', '2026-12-27T08:05:00-08:00'),
 
   ('a0000000-0000-4000-8000-000000000003', 'Ahram Cho',
    extensions.crypt('1234', extensions.gen_salt('bf')),
-   'member', 'male', 1, 'side-pompadour', '#1e3a5f', '#1c1c1e', '#d6ecff', '2026-12-01T08:10:00-08:00'),
+   'member', 'male', 1, 'side-pompadour', '#1e3a5f', '#1c1c1e', '#d6ecff', '2026-12-27T08:10:00-08:00'),
 
   ('a0000000-0000-4000-8000-000000000004', 'Deborah Kim',
    extensions.crypt('1234', extensions.gen_salt('bf')),
-   'member', 'female', 3, 'low-ponytail', '#9dc9a1', '#1c1c1e', '#e4d6ff', '2026-12-01T08:15:00-08:00')
+   'member', 'female', 3, 'low-ponytail', '#9dc9a1', '#1c1c1e', '#e4d6ff', '2026-12-27T08:15:00-08:00')
 on conflict do nothing;
 
 insert into public.runs (id, member_id, distance_mi, duration_sec, run_date, note, tags, elevation_ft, calories, heart_rate, photo_url, created_at)

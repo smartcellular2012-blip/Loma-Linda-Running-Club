@@ -1086,9 +1086,13 @@ code {
   font-weight: 750;
 }
 
+.week-days-wrap {
+  position: relative;
+}
+
 .week-days {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 6px;
   padding-top: 4px;
 }
@@ -1098,13 +1102,79 @@ code {
   flex-direction: column;
   align-items: center;
   gap: 6px;
+  min-width: 0;
 }
 
 .day-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 14px;
   font-size: 10.5px;
   font-weight: 750;
   letter-spacing: 0.04em;
   color: var(--muted);
+  white-space: nowrap;
+}
+
+.day-label.is-today {
+  letter-spacing: 0;
+}
+
+.day-weather {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+
+.day-weather > span {
+  display: inline-block;
+  line-height: 1;
+  transform: translateY(-1px);
+}
+
+.day-weather:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 5px;
+}
+
+.weather-pill {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 6px);
+  z-index: 4;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--toast-bg);
+  color: var(--toast-text);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  box-shadow: 0 6px 16px rgba(24, 32, 44, 0.22);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(3px);
+  pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s ease;
+}
+
+.weather-pill.is-open {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
 }
 
 .day-dot {
@@ -1958,6 +2028,80 @@ code {
 
 .program-tip .program-block-label {
   color: var(--green);
+}
+
+.program-meet {
+  background: var(--accent-soft);
+  box-shadow: none;
+  gap: 9px;
+}
+
+.program-meet .program-block-label {
+  color: var(--accent-strong);
+}
+
+.meet-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.meet-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13.5px;
+  line-height: 1.35;
+  color: var(--text);
+}
+
+.meet-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 25px;
+  height: 25px;
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--accent-strong);
+  box-shadow: var(--card-shadow-sm);
+}
+
+.meet-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.meet-when,
+.meet-distance {
+  font-weight: 700;
+}
+
+.meet-place {
+  font-weight: 700;
+}
+
+.meet-map {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--accent-strong);
+  font-size: 11.5px;
+  font-weight: 750;
+  line-height: 1.4;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: var(--card-shadow-sm);
+}
+
+.meet-map:active {
+  transform: scale(0.97);
 }
 
 /* ---------------- Ranking ---------------- */

@@ -3,6 +3,12 @@ import Icon from './Icon';
 import { AdsForPlacement } from './AdBanner';
 import { raceDaysLeft } from '../lib/logic';
 
+const MAP_LINKS = {
+  citrusTrails:
+    'https://www.google.com/maps/search/?api=1&query=Citrus+Trails+Community+Park%2C+26351+W+Park+Ave%2C+Loma+Linda%2C+CA+92354',
+  orangeBlossom: 'https://www.google.com/maps/search/?api=1&query=Orange+Blossom+Trail%2C+Redlands%2C+CA',
+};
+
 const PROGRAMS = [
   {
     id: 'regular',
@@ -12,6 +18,12 @@ const PROGRAMS = [
     effortKey: 'program.regularEffort',
     howKey: 'program.regularHow',
     tipKey: 'program.regularTip',
+    meet: {
+      whenKey: 'program.regularWhen',
+      distanceKey: 'program.regularDistance',
+      place: 'Citrus Trails Community Park',
+      mapUrl: MAP_LINKS.citrusTrails,
+    },
   },
   {
     id: 'lsd',
@@ -21,6 +33,26 @@ const PROGRAMS = [
     effortKey: 'program.lsdEffort',
     howKey: 'program.lsdHow',
     tipKey: 'program.lsdTip',
+    meet: {
+      whenKey: 'program.lsdWhen',
+      distanceKey: 'program.lsdDistance',
+      place: 'Orange Blossom Trail',
+      mapUrl: MAP_LINKS.orangeBlossom,
+    },
+  },
+  {
+    id: 'trail',
+    titleKey: 'program.trailTitle',
+    tagKey: 'program.trailTag',
+    overviewKey: 'program.trailOverview',
+    effortKey: 'program.trailEffort',
+    howKey: 'program.trailHow',
+    tipKey: 'program.trailTip',
+    meet: {
+      whenKey: 'program.trailWhen',
+      distanceKey: 'program.trailDistance',
+      placeKey: 'program.trailPlace',
+    },
   },
   {
     id: 'interval',
@@ -91,6 +123,43 @@ export default function ProgramTab({ t, now, ads }) {
             </button>
             {isOpen ? (
               <div className="program-body">
+                {p.meet ? (
+                  <div className="program-block program-meet">
+                    <div className="program-block-label">{t('program.meetLabel')}</div>
+                    <div className="meet-list">
+                      <div className="meet-row">
+                        <span className="meet-icon">
+                          <Icon name="clock" size={15} strokeWidth={2.1} />
+                        </span>
+                        <span className="meet-text meet-when">{t(p.meet.whenKey)}</span>
+                      </div>
+                      <div className="meet-row">
+                        <span className="meet-icon">
+                          <Icon name="route" size={15} strokeWidth={2.1} />
+                        </span>
+                        <span className="meet-text meet-distance">{t(p.meet.distanceKey)}</span>
+                      </div>
+                      <div className="meet-row">
+                        <span className="meet-icon">
+                          <Icon name="pin" size={15} strokeWidth={2.1} />
+                        </span>
+                        <span className="meet-text">
+                          <span className="meet-place">{p.meet.placeKey ? t(p.meet.placeKey) : p.meet.place}</span>
+                          {p.meet.mapUrl ? (
+                            <a
+                              className="meet-map"
+                              href={p.meet.mapUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              {t('program.openMap')}
+                            </a>
+                          ) : null}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
                 <p className="program-overview">{t(p.overviewKey)}</p>
                 <div className="program-block">
                   <div className="program-block-label">{t('program.effortLabel')}</div>

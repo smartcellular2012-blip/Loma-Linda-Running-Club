@@ -138,10 +138,6 @@ function FeedItem({ run, runner, me, t, lang, reactions, comments, membersById, 
         ) : null}
       </div>
 
-      {run.photo_url ? (
-        <img className="feed-photo" src={run.photo_url} alt="" loading="lazy" />
-      ) : null}
-
       <div className="feed-actions">
         {EMOJIS.map((emoji) => {
           const count = runReactions.filter((r) => r.emoji === emoji).length;

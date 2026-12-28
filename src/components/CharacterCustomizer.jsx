@@ -32,7 +32,12 @@ function Swatches({ palette, valueHex, onPick, lang, labelKey, t }) {
         <span className="field-label">{t(labelKey)}</span>
         <span className="swatch-current">{colorName(valueHex, lang)}</span>
       </div>
-      <div className="swatches" role="group" aria-label={t(labelKey)}>
+      <div
+        className="swatches"
+        role="group"
+        aria-label={t(labelKey)}
+        style={palette.length <= 12 ? { '--sw-cols': palette.length } : undefined}
+      >
         {palette.map((c) => {
           const active = nearest.key === c.key;
           const label = lang === 'ko' ? c.ko : c.en;

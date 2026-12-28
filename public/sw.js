@@ -1,12 +1,12 @@
 /* Loma Linda Running Club — offline-first service worker (works at any sub-path) */
-const CACHE = 'llrc-cache-v6';
+const CACHE = 'llrc-cache-v7';
 
 // Everything is resolved relative to the folder that contains sw.js, so the
 // same file works at https://host/ and at https://host/loma-linda-running-club/.
 const BASE = new URL('./', self.location.href).href;
 const abs = (p) => new URL(p, BASE).href;
 
-const AV = 'v=5';
+const AV = 'v=7';
 const AVATAR_FILES = [
   'female-1-long-wavy',
   'female-2-bob-bangs',

@@ -345,6 +345,7 @@ export default function HomeTab({
   };
 
   // ---- log a workout ----
+  const [logOpen, setLogOpen] = useState(false);
   const [logMode, setLogMode] = useState('manual');
   const [distance, setDistance] = useState('');
   const [duration, setDuration] = useState('');
@@ -472,6 +473,7 @@ export default function HomeTab({
       clearPhoto();
       setLogMode('manual');
       setFormError('');
+      setLogOpen(false);
       showToast(t('home.runLogged'));
     } catch (err) {
       console.error(err);
@@ -750,9 +752,25 @@ export default function HomeTab({
         </button>
       </section>
 
-      {/* ---------- Log a workout ---------- */}
-      <section className="card log-card">
-        <h2 className="card-title">{t('home.logWorkout')}</h2>
+      {/* ---------- Log a workout (collapses on tap) ---------- */}
+      <section className={`card log-card ${logOpen ? 'is-open' : ''}`}>
+        <h2 className="log-heading">
+          <button
+            type="button"
+            className="log-toggle"
+            onClick={() => setLogOpen((o) => !o)}
+            aria-expanded={logOpen}
+            aria-controls="log-workout-body"
+          >
+            <span className="card-title log-toggle-title">{t('home.logWorkout')}</span>
+            <span className="log-toggle-cue" aria-hidden="true">
+              <Icon name={logOpen ? 'chevronUp' : 'chevronDown'} size={18} strokeWidth={2.4} />
+            </span>
+          </button>
+        </h2>
+        <div id="log-workout-body" className="log-collapse">
+          <div className="log-collapse-inner">
+            <div className="log-body">
         <Segmented
           className="log-mode-toggle"
           options={[
@@ -934,6 +952,9 @@ export default function HomeTab({
         <button type="button" className="btn btn-primary btn-block" onClick={submitRun} disabled={savingRun}>
           {savingRun ? t('common.saving') : t('home.saveRun')}
         </button>
+            </div>
+          </div>
+        </div>
       </section>
 
       {/* ---------- Add to Home Screen ---------- */}

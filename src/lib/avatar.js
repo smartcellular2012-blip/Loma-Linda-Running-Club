@@ -12,6 +12,7 @@ export const TOP_COLORS = [
   { key: 'blue', hex: '#3b82f6', en: 'Blue', ko: '파랑' },
   { key: 'navy', hex: '#1e3a5f', en: 'Navy', ko: '네이비' },
   { key: 'orange', hex: '#f57c00', en: 'Orange', ko: '주황' },
+  { key: 'burgundy', hex: '#7f1d3a', en: 'Burgundy', ko: '자주색' },
 ];
 
 export const PANTS_COLORS = TOP_COLORS;
@@ -51,7 +52,7 @@ export const BG_COLORS = [
 ];
 
 // 6 generated runner illustrations: 3 female + 3 male, each a distinct hairstyle.
-export const ASSET_VERSION = 5;
+export const ASSET_VERSION = 7;
 
 export const VARIANTS = {
   female: [

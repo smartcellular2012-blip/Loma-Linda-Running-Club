@@ -13,7 +13,6 @@ import {
   levelName,
   memberStatSummary,
   paceSec,
-  trimNum,
   weekStart,
 } from '../lib/logic';
 
@@ -167,7 +166,7 @@ export default function MemberStatView({ member, me, runs, t, lang, now, onClose
             <div className="mstat-kpi-body">
               <span className="mstat-kpi-label">{t('memberstat.total')}</span>
               <span className="mstat-kpi-value">
-                {fmtMiles(s.totalMi)} <small>mi</small>
+                {fmtMiles(s.totalMi)}<small>mi</small>
               </span>
             </div>
           </div>
@@ -179,7 +178,7 @@ export default function MemberStatView({ member, me, runs, t, lang, now, onClose
             <div className="mstat-kpi-body">
               <span className="mstat-kpi-label">{t('memberstat.thisWeek')}</span>
               <span className="mstat-kpi-value">
-                {fmtMiles(s.weekMi)} <small>mi</small>
+                {fmtMiles(s.weekMi)}<small>mi</small>
               </span>
               {Math.abs(s.weekDelta) >= 0.05 ? (
                 <span className={`mstat-kpi-delta ${s.weekDelta > 0 ? 'is-up' : 'is-down'}`}>
@@ -197,7 +196,8 @@ export default function MemberStatView({ member, me, runs, t, lang, now, onClose
             <div className="mstat-kpi-body">
               <span className="mstat-kpi-label">{t('memberstat.runs')}</span>
               <span className="mstat-kpi-value">
-                {s.runCount} <small>{t('memberstat.runsUnit')}</small>
+                {s.runCount}
+                <small>{s.runCount === 1 ? t('memberstat.runsUnitOne') : t('memberstat.runsUnitMany')}</small>
               </span>
             </div>
           </div>
@@ -210,7 +210,7 @@ export default function MemberStatView({ member, me, runs, t, lang, now, onClose
               <span className="mstat-kpi-label">{t('memberstat.bestPace')}</span>
               <span className="mstat-kpi-value">
                 {s.bestPace || '—'}
-                {s.bestPace ? <small>{t('memberstat.perMi')}</small> : null}
+                {s.bestPace ? <small className="mstat-unit-pace">{t('memberstat.perMi')}</small> : null}
               </span>
             </div>
           </div>
@@ -228,7 +228,7 @@ export default function MemberStatView({ member, me, runs, t, lang, now, onClose
                 {t('memberstat.levelProgress')} <Icon name="info" size={13.5} />
               </span>
               <span className="mstat-level-to">
-                {lvl.next ? t('memberstat.toNextLevel', { mi: trimNum(lvl.milesToNext), n: lvl.next }) : t('home.maxLevel')}
+                {lvl.next ? t('memberstat.toNextLevel', { mi: fmtMiles(lvl.milesToNext), n: lvl.next }) : t('home.maxLevel')}
               </span>
             </div>
             <div

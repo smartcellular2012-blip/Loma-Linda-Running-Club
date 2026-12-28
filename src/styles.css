@@ -3215,6 +3215,11 @@ button.podium-slot:active {
   font-size: 12px;
   font-weight: 700;
   color: var(--muted);
+  margin-left: 4px;
+}
+
+.mstat-kpi-value small.mstat-unit-pace {
+  margin-left: 1px;
 }
 
 .mstat-kpi-delta {

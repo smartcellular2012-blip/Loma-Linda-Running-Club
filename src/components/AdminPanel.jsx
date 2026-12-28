@@ -16,7 +16,7 @@ function randomPassword() {
   return String(Math.floor(1000 + Math.random() * 9000));
 }
 
-export default function AdminPanel({ data, me, t, lang, api, reload, showToast, adminTab, setAdminTab }) {
+export default function AdminPanel({ data, me, t, lang, api, reload, showToast, adminTab, setAdminTab, onOpenMember }) {
   const tab = adminTab || 'members';
   const setTab = (v) => setAdminTab && setAdminTab(v);
 
@@ -315,7 +315,19 @@ export default function AdminPanel({ data, me, t, lang, api, reload, showToast, 
             const lvl = getLevel(totalMilesOf(mine));
             const isSelf = m.id === me.id;
             return (
-              <div key={m.id} className="card admin-member-row">
+              <div
+                key={m.id}
+                className="card admin-member-row admin-member-clickable"
+                role="button"
+                tabIndex={0}
+                onClick={() => onOpenMember?.(m)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onOpenMember?.(m);
+                  }
+                }}
+              >
                 <Avatar avatar={m} size="sm" alt={m.name} />
                 <div className="admin-member-main">
                   <div className="admin-member-name-row">
@@ -328,7 +340,11 @@ export default function AdminPanel({ data, me, t, lang, api, reload, showToast, 
                     {t('common.lv', { n: lvl.level })} · {t('ranking.lifetime', { mi: fmtMiles(totalMilesOf(mine)) })} · {t('ranking.runsCount', { n: mine.length })} · {t('ranking.joined', { date: fmtDateFull(m.created_at, lang) })}
                   </div>
                 </div>
-                <div className="admin-member-actions">
+                <div
+                  className="admin-member-actions"
+                  onClick={(e) => e.stopPropagation()}
+                  onKeyDown={(e) => e.stopPropagation()}
+                >
                   <button type="button" className="btn btn-mini btn-ghost" onClick={() => openReset(m)}>
                     <Icon name="lock" size={13} /> {t('admin.resetPassword')}
                   </button>

@@ -50,6 +50,14 @@ export function fmtDateDow(date, lang = 'en') {
   return `${MONTHS_EN[d.getMonth()]} ${d.getDate()} (${DOW_EN[d.getDay()]})`;
 }
 
+// "2026-12-01T16:00:00Z" → "Dec 2026" / "2026년 12월"
+export function fmtMonthYear(value, lang = 'en') {
+  const d = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(d.getTime())) return '';
+  if (lang === 'ko') return `${d.getFullYear()}년 ${d.getMonth() + 1}월`;
+  return `${MONTHS_EN[d.getMonth()]} ${d.getFullYear()}`;
+}
+
 export function fmtDateTimeShort(iso, lang = 'en') {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
@@ -378,6 +386,137 @@ export const RACE_TARGET = new Date(2027, 4, 2, 6, 30, 0);
 export function raceDaysLeft(now = new Date()) {
   const ms = RACE_TARGET.getTime() - now.getTime();
   return Math.ceil(ms / 86400000);
+}
+
+// ------------------------------------------------------------
+// Member Stat helpers
+// ------------------------------------------------------------
+export function bestPaceSec(runs) {
+  let best = null;
+  for (const r of runs || []) {
+    const p = paceSec(r.distance_mi, r.duration_sec);
+    if (p != null && (best == null || p < best)) best = p;
+  }
+  return best;
+}
+
+// Consecutive days with at least one run. Today counts if run today;
+// otherwise a streak is kept alive through yesterday until the day ends.
+export function runStreak(runs, now = new Date()) {
+  const dates = new Set((runs || []).map((r) => String(r.run_date).slice(0, 10)));
+  if (!dates.size) return 0;
+  let d = startOfDay(now);
+  if (!dates.has(toDateStr(d))) d = addDays(d, -1);
+  let streak = 0;
+  while (dates.has(toDateStr(d))) {
+    streak += 1;
+    d = addDays(d, -1);
+  }
+  return streak;
+}
+
+// This Sunday–Saturday week vs the one before it.
+export function memberWeekDelta(runs, now = new Date()) {
+  const ws = weekStart(now);
+  const nextStart = addDays(ws, 7);
+  const prevStart = addDays(ws, -7);
+  let thisWeek = 0;
+  let lastWeek = 0;
+  for (const r of runs || []) {
+    const d = parseDateStr(r.run_date);
+    const mi = Number(r.distance_mi) || 0;
+    if (d >= ws && d < nextStart) thisWeek += mi;
+    else if (d >= prevStart && d < ws) lastWeek += mi;
+  }
+  return { thisWeek, lastWeek, delta: thisWeek - lastWeek };
+}
+
+// The seven days (SUN→SAT) of the current week with the member's daily miles.
+export function thisWeekDays(runs, now = new Date()) {
+  const ws = weekStart(now);
+  const todayStr = toDateStr(now);
+  const totals = new Map();
+  for (const r of runs || []) {
+    const key = String(r.run_date).slice(0, 10);
+    totals.set(key, (totals.get(key) || 0) + (Number(r.distance_mi) || 0));
+  }
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = addDays(ws, i);
+    const dateStr = toDateStr(d);
+    const miles = totals.get(dateStr) || 0;
+    return {
+      dow: i,
+      dateStr,
+      dayNum: d.getDate(),
+      isToday: dateStr === todayStr,
+      isFuture: dateStr > todayStr,
+      miles,
+      ran: miles > 0,
+    };
+  });
+}
+
+// Oldest → newest 8 Sunday–Saturday weeks ending with the current week.
+// Highlights the most recent two active weeks and the peak week.
+export function last8Weeks(runs, now = new Date()) {
+  const curStart = weekStart(now);
+  const buckets = [];
+  for (let i = 7; i >= 0; i -= 1) {
+    const ws = addDays(curStart, -7 * i);
+    buckets.push({
+      key: toDateStr(ws),
+      start: ws,
+      end: addDays(ws, 6),
+      label: `${ws.getMonth() + 1}/${ws.getDate()}`,
+      miles: 0,
+      runCount: 0,
+    });
+  }
+  const byKey = new Map(buckets.map((b) => [b.key, b]));
+  for (const r of runs || []) {
+    const key = toDateStr(weekStart(parseDateStr(r.run_date)));
+    const b = byKey.get(key);
+    if (b) {
+      b.miles += Number(r.distance_mi) || 0;
+      b.runCount += 1;
+    }
+  }
+  const max = buckets.reduce((m, b) => Math.max(m, b.miles), 0);
+  const activeIdx = buckets.map((b, i) => (b.miles > 0 ? i : -1)).filter((i) => i >= 0);
+  const recentIdx = new Set(activeIdx.slice(-2));
+  return buckets.map((b, i) => ({
+    ...b,
+    highlight: b.miles > 0 && (recentIdx.has(i) || b.miles === max),
+  }));
+}
+
+// Everything the Member Stat screen needs, computed from a member's runs.
+export function memberStatSummary(runs, now = new Date(), lang = 'en') {
+  const all = [...(runs || [])].sort((a, b) => {
+    if (a.run_date !== b.run_date) return a.run_date < b.run_date ? 1 : -1;
+    return String(b.created_at || '').localeCompare(String(a.created_at || ''));
+  });
+  const totalMi = totalMilesOf(all);
+  const week = memberPeriodStats(all, 'week', now);
+  const weekDelta = memberWeekDelta(all, now).delta;
+  const bestSec = bestPaceSec(all);
+  const challenges = computeChallenges(all, lang);
+  return {
+    runs: all,
+    totalMi,
+    level: getLevel(totalMi),
+    weekMi: week.miles,
+    weekRuns: week.runCount,
+    weekDelta,
+    runCount: all.length,
+    bestPaceSec: bestSec,
+    bestPace: bestSec == null ? null : fmtDuration(bestSec),
+    streak: runStreak(all, now),
+    days: thisWeekDays(all, now),
+    weeks: last8Weeks(all, now),
+    challenges,
+    badgesEarned: challenges.filter((c) => c.done).length,
+  };
 }
 
 // ------------------------------------------------------------

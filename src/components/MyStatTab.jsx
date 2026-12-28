@@ -26,6 +26,7 @@ export default function MyStatTab({
   onLogout,
   adminTab,
   setAdminTab,
+  onOpenMember,
 }) {
   const isCoach = me.role === 'coach';
 
@@ -169,6 +170,7 @@ export default function MyStatTab({
           showToast={showToast}
           adminTab={adminTab}
           setAdminTab={setAdminTab}
+          onOpenMember={onOpenMember}
         />
       ) : null}
 

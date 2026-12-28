@@ -43,7 +43,7 @@ function sortRuns(runs) {
   });
 }
 
-function FeedItem({ run, runner, me, t, lang, reactions, comments, membersById, onReact, onComment }) {
+function FeedItem({ run, runner, me, t, lang, reactions, comments, membersById, onReact, onComment, onOpenMember }) {
   const [showComments, setShowComments] = useState(false);
   const [commentText, setCommentText] = useState('');
   const [posting, setPosting] = useState(false);
@@ -69,10 +69,27 @@ function FeedItem({ run, runner, me, t, lang, reactions, comments, membersById, 
   return (
     <article className="card feed-item">
       <div className="feed-head">
-        <Avatar avatar={runner || {}} size="sm" alt={runner?.name || ''} />
+        {runner?.id ? (
+          <button
+            type="button"
+            className="avatar-link"
+            onClick={() => onOpenMember?.(runner)}
+            aria-label={runner.name}
+          >
+            <Avatar avatar={runner} size="sm" alt={runner.name} />
+          </button>
+        ) : (
+          <Avatar avatar={runner || {}} size="sm" alt={runner?.name || ''} />
+        )}
         <div className="feed-head-main">
           <div className="feed-name-row">
-            <span className="feed-name">{runner?.name || '—'}</span>
+            {runner?.id ? (
+              <button type="button" className="feed-name feed-name-link" onClick={() => onOpenMember?.(runner)}>
+                {runner.name}
+              </button>
+            ) : (
+              <span className="feed-name">{runner?.name || '—'}</span>
+            )}
             {isMe ? <span className="badge badge-me">{t('common.me')}</span> : null}
             {isCoach ? <span className="badge badge-coach">{t('common.coach')}</span> : null}
             <span className="badge badge-level">{t('common.lv', { n: lvl.level })}</span>
@@ -208,6 +225,7 @@ export default function HomeTab({
   welcome,
   onDismissWelcome,
   onOpenAdmin,
+  onOpenMember,
   installPrompt,
   onInstall,
 }) {
@@ -531,6 +549,7 @@ export default function HomeTab({
         membersById={membersById}
         onReact={onReact}
         onComment={onComment}
+        onOpenMember={onOpenMember}
       />
     );
     if (idx === 1) {
@@ -552,7 +571,15 @@ export default function HomeTab({
           </span>
           <span className="live-banner-avatars">
             {liveOthers.slice(0, 3).map((m) => (
-              <Avatar key={m.id} avatar={m} size="xs" />
+              <button
+                key={m.id}
+                type="button"
+                className="avatar-link live-avatar-btn"
+                onClick={() => onOpenMember?.(m)}
+                aria-label={m.name}
+              >
+                <Avatar avatar={m} size="xs" alt={m.name} />
+              </button>
             ))}
           </span>
         </div>
@@ -668,7 +695,14 @@ export default function HomeTab({
       <section className="card profile-card">
         <div className="profile-top">
           <div className="profile-avatar-col">
-            <Avatar avatar={me} size="xl" alt={me.name} />
+            <button
+              type="button"
+              className="avatar-link"
+              onClick={() => onOpenMember?.(me)}
+              aria-label={me.name}
+            >
+              <Avatar avatar={me} size="xl" alt={me.name} />
+            </button>
             <button type="button" className="btn btn-mini edit-avatar-btn" onClick={openAvatarEditor}>
               {t('avatar.editAvatar')}
             </button>

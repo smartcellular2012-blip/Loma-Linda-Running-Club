@@ -3,14 +3,14 @@ import { normalizeAvatar, getVariant, variantAssets } from '../lib/avatar';
 
 // Runner avatar: transparent PNG illustration + background color +
 // two multiply-blended tint layers masked to the top and pants clothing.
-export default function Avatar({ avatar, size = 'md', className = '', alt = '' }) {
+export default function Avatar({ avatar, size = 'md', className = '', alt = '', bare = false }) {
   const norm = normalizeAvatar(avatar);
   const variant = getVariant(norm);
   const assets = variantAssets(variant);
   return (
     <div
-      className={`avatar avatar-${size} ${className}`}
-      style={{ backgroundColor: norm.bg_color || '#ffffff' }}
+      className={`avatar avatar-${size} ${bare ? 'avatar-bare' : ''} ${className}`}
+      style={{ backgroundColor: bare ? 'transparent' : norm.bg_color || '#ffffff' }}
       role={alt ? 'img' : undefined}
       aria-label={alt || undefined}
     >

@@ -7,6 +7,7 @@ import ProgramTab from './components/ProgramTab';
 import RankingTab from './components/RankingTab';
 import ChallengeTab from './components/ChallengeTab';
 import MyStatTab from './components/MyStatTab';
+import MemberStatView from './components/MemberStatView';
 import { Toast } from './components/ui';
 import Icon from './components/Icon';
 import { api, isSupabaseConfigured, isMissingSchemaError, sqlEditorUrl } from './lib/api';
@@ -46,6 +47,7 @@ export default function App() {
   const [memberId, setMemberId] = useState(() => readStorage(SESSION_KEY, null));
   const [tab, setTab] = useState('home');
   const [welcome, setWelcome] = useState(null);
+  const [statMemberId, setStatMemberId] = useState(null);
   const [toast, setToast] = useState(null);
   const [installPrompt, setInstallPrompt] = useState(null);
   const [adminTab, setAdminTab] = useState('members');
@@ -58,6 +60,19 @@ export default function App() {
     () => (data && memberId ? data.members.find((m) => m.id === memberId) || null : null),
     [data, memberId]
   );
+
+  // Member whose Stat screen is open (null = closed)
+  const statMember = useMemo(
+    () => (data && statMemberId ? data.members.find((m) => m.id === statMemberId) || null : null),
+    [data, statMemberId]
+  );
+
+  const openMemberStat = useCallback((m) => {
+    const id = typeof m === 'string' ? m : m && m.id;
+    if (id) setStatMemberId(id);
+  }, []);
+
+  const closeMemberStat = useCallback(() => setStatMemberId(null), []);
 
   const showToast = useCallback((message, tone = 'ok') => {
     if (!message) return;
@@ -127,6 +142,13 @@ export default function App() {
     }
   }, [data, memberId]);
 
+  // Close the member Stat screen if that member is gone
+  useEffect(() => {
+    if (data && statMemberId && !data.members.some((m) => m.id === statMemberId)) {
+      setStatMemberId(null);
+    }
+  }, [data, statMemberId]);
+
   // PWA install prompt (Chrome / Android)
   useEffect(() => {
     const onPrompt = (e) => {
@@ -171,6 +193,7 @@ export default function App() {
   const handleLogout = () => {
     writeStorage(SESSION_KEY, null);
     setMemberId(null);
+    setStatMemberId(null);
     setWelcome(null);
     setTab('home');
   };
@@ -274,6 +297,7 @@ export default function App() {
                   welcome={welcome}
                   onDismissWelcome={() => setWelcome(null)}
                   onOpenAdmin={openAdmin}
+                  onOpenMember={openMemberStat}
                   installPrompt={installPrompt}
                   onInstall={handleInstall}
                 />
@@ -281,7 +305,7 @@ export default function App() {
 
               {tab === 'program' ? <ProgramTab t={t} lang={lang} now={now} ads={data.ads} /> : null}
 
-              {tab === 'ranking' ? <RankingTab data={data} me={member} t={t} lang={lang} now={now} /> : null}
+              {tab === 'ranking' ? <RankingTab data={data} me={member} t={t} lang={lang} now={now} onOpenMember={openMemberStat} /> : null}
 
               {tab === 'challenge' ? <ChallengeTab data={data} me={member} t={t} lang={lang} /> : null}
 
@@ -298,11 +322,33 @@ export default function App() {
                   onLogout={handleLogout}
                   adminTab={adminTab}
                   setAdminTab={setAdminTab}
+                  onOpenMember={openMemberStat}
                 />
               ) : null}
             </main>
 
             <BottomNav tab={tab} onChange={setTab} t={t} />
+
+            {statMember ? (
+              <MemberStatView
+                member={statMember}
+                me={member}
+                runs={data.runs}
+                t={t}
+                lang={lang}
+                now={now}
+                onClose={closeMemberStat}
+                onEditSelf={() => {
+                  setStatMemberId(null);
+                  setTab('mystat');
+                  try {
+                    window.scrollTo({ top: 0 });
+                  } catch (e) {
+                    /* ignore */
+                  }
+                }}
+              />
+            ) : null}
           </>
         ) : (
           <main className="auth-main">

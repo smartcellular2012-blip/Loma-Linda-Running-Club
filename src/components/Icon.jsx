@@ -68,6 +68,7 @@ const PATHS = {
       <circle cx="12" cy="13" r="3.2" />
     </>
   ),
+  heartFilled: <path d="M12 20s-7-4.3-7-9.4A4 4 0 0 1 12 8a4 4 0 0 1 7 2.6c0 5.1-7 9.4-7 9.4Z" fill="currentColor" stroke="none" />,
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
   chevronDown: <path d="M6 9l6 6 6-6" />,
   chevronUp: <path d="M6 15l6-6 6 6" />,
@@ -122,6 +123,56 @@ const PATHS = {
   flag: <path d="M5 21V4M5 4h11l-2 4 2 4H5" />,
   tag: <path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9-9-9ZM8 8h.01" />,
   sparkles: <path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8L12 3ZM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z" />,
+  arrowLeft: <path d="M19 12H5M11 6l-6 6 6 6" />,
+  chevronRight: <path d="M9 6l6 6-6 6" />,
+  flame: (
+    <path d="M12 3c2 2.8 5 5.2 5 9a5 5 0 0 1-10 0c0-1.9.8-3.1 1.8-4.3.7-.9 1.6-1.9 1.7-3.7 1 .8 1.5 1.7 1.7 2.7.3-.9.6-2.3-.2-3.7Z" />
+  ),
+  bolt: <path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12L13 2Z" />,
+  shoe: (
+    <>
+      <path d="M3 15.5c0-1 .6-1.9 1.6-2.5l4.2-2.5 2.5 2.8c1 .9 2.2 1.4 3.6 1.4H20a1 1 0 0 1 1 1v1.8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z" />
+      <path d="M8.8 10.5 7.4 8.2M11.3 12.2l1-2.7M14.3 13.2l.9-2.3M3.5 19.5h17" />
+    </>
+  ),
+  heart: <path d="M12 20s-7-4.3-7-9.4A4 4 0 0 1 12 8a4 4 0 0 1 7 2.6c0 5.1-7 9.4-7 9.4Z" />,
+  route: (
+    <>
+      <circle cx="6" cy="18" r="2.2" />
+      <circle cx="18" cy="6" r="2.2" />
+      <path d="M8 17h7a3 3 0 0 0 0-6h-6a3 3 0 0 1 0-6h6" />
+    </>
+  ),
+  stopwatch: (
+    <>
+      <circle cx="12" cy="13.5" r="7.5" />
+      <path d="M12 13.5V9.8M9.8 2.5h4.4M18.6 6.4l1.4-1.4" />
+    </>
+  ),
+  mountain: (
+    <>
+      <path d="M2.8 19.5 9.2 8l3.4 5.6L15.2 10l6 9.5H2.8Z" />
+      <path d="m7.4 11.2 1.6 1.6" />
+    </>
+  ),
+  wave: <path d="M3 8.5c2-1.9 4-1.9 6 0s4 1.9 6 0 4-1.9 6 0M3 13.5c2-1.9 4-1.9 6 0s4 1.9 6 0 4-1.9 6 0M3 18.5c2-1.9 4-1.9 6 0s4 1.9 6 0 4-1.9 6 0" />,
+  sunrise: (
+    <>
+      <path d="M12 2.5v4M5.3 8.6l2.1 2.1M18.7 8.6l-2.1 2.1M4.5 18a7.5 7.5 0 0 1 15 0M2 18h20M4 21h16" />
+    </>
+  ),
+  medal: (
+    <>
+      <circle cx="12" cy="9" r="5" />
+      <path d="m9.2 13.4-1.5 7.1L12 18l4.3 2.5-1.5-7.1M10.3 9l1.2 1.2 2.4-2.4" />
+    </>
+  ),
+  info: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5M12 8h.01" />
+    </>
+  ),
 };
 
 export default function Icon({ name, size = 20, strokeWidth = 1.8, className = '', filled = false }) {

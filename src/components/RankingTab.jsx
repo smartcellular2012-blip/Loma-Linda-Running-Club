@@ -11,7 +11,7 @@ const PERIOD_KEYS = [
   { value: 'year', key: 'ranking.periodYear' },
 ];
 
-export default function RankingTab({ data, t, lang, now }) {
+export default function RankingTab({ data, t, lang, now, onOpenMember }) {
   const [view, setView] = useState('ranking');
   const [period, setPeriod] = useState('week');
 
@@ -88,7 +88,12 @@ export default function RankingTab({ data, t, lang, now }) {
                   if (!item) return <div key={`empty-${i}`} className="podium-slot is-empty" />;
                   const place = i === 1 ? 1 : i === 0 ? 2 : 3;
                   return (
-                    <div key={item.member.id} className={`podium-slot podium-${place}`}>
+                    <button
+                      key={item.member.id}
+                      type="button"
+                      className={`podium-slot podium-${place}`}
+                      onClick={() => onOpenMember?.(item.member)}
+                    >
                       <div className="podium-rank">{place}</div>
                       <Avatar avatar={item.member} size={place === 1 ? 'lg' : 'md'} alt={item.member.name} />
                       <div className="podium-name">{item.member.name}</div>
@@ -96,7 +101,7 @@ export default function RankingTab({ data, t, lang, now }) {
                         {t('common.lv', { n: item.level.level })} · {lang === 'ko' ? item.level.nameKo : item.level.nameEn}
                       </div>
                       <div className="podium-miles">{fmtMiles(item.miles)} mi</div>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
@@ -107,7 +112,12 @@ export default function RankingTab({ data, t, lang, now }) {
 
           <section className="rank-list">
             {rows.ranked.map((r, i) => (
-              <div key={r.member.id} className="card rank-row">
+              <button
+                key={r.member.id}
+                type="button"
+                className="card rank-row"
+                onClick={() => onOpenMember?.(r.member)}
+              >
                 <div className="rank-num">{i + 1}</div>
                 <Avatar avatar={r.member} size="sm" alt={r.member.name} />
                 <div className="rank-main">
@@ -124,11 +134,15 @@ export default function RankingTab({ data, t, lang, now }) {
                   <strong>{fmtMiles(r.miles)}</strong>
                   <span>mi</span>
                 </div>
-              </div>
+              </button>
             ))}
 
             {rows.coach ? (
-              <div className="card rank-row rank-coach">
+              <button
+                type="button"
+                className="card rank-row rank-coach"
+                onClick={() => onOpenMember?.(rows.coach.member)}
+              >
                 <div className="rank-num">{t('ranking.coachNoRank')}</div>
                 <Avatar avatar={rows.coach.member} size="sm" alt={rows.coach.member.name} />
                 <div className="rank-main">
@@ -145,7 +159,7 @@ export default function RankingTab({ data, t, lang, now }) {
                   <strong>{fmtMiles(rows.coach.miles)}</strong>
                   <span>mi</span>
                 </div>
-              </div>
+              </button>
             ) : null}
           </section>
         </>
@@ -157,7 +171,12 @@ export default function RankingTab({ data, t, lang, now }) {
               const mine = runsByMember[m.id] || [];
               const lvl = getLevel(totalMilesOf(mine));
               return (
-                <div key={m.id} className="card member-card">
+                <button
+                  key={m.id}
+                  type="button"
+                  className="card member-card"
+                  onClick={() => onOpenMember?.(m)}
+                >
                   <Avatar avatar={m} size="lg" alt={m.name} />
                   <div className="member-name-row">
                     <span className="member-name">{m.name}</span>
@@ -168,7 +187,7 @@ export default function RankingTab({ data, t, lang, now }) {
                   </div>
                   <div className="member-total">{t('ranking.lifetime', { mi: fmtMiles(totalMilesOf(mine)) })}</div>
                   <div className="member-joined muted small">{t('ranking.joined', { date: fmtDateFull(m.created_at, lang) })}</div>
-                </div>
+                </button>
               );
             })}
           </div>

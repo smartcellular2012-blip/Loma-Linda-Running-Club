@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Icon from './Icon';
 import { Segmented } from './ui';
 import { asset } from '../lib/asset';
 import { fmtDateDow } from '../lib/logic';
+import { useLiveWeather } from '../lib/weather';
 
 export default function Header({ t, lang, setLang, theme, setTheme, member, now, onRefresh, refreshing, isDemo }) {
   const hour = now.getHours();
@@ -14,6 +15,31 @@ export default function Header({ t, lang, setLang, theme, setTheme, member, now,
     greeting = t('header.welcomeGuest');
   }
 
+  // ---- live weather next to the header date ----
+  const weather = useLiveWeather();
+  const [weatherTipOpen, setWeatherTipOpen] = useState(false);
+  const weatherTipTimer = useRef(null);
+  const weatherDesc = weather
+    ? ['Loma Linda', weather.tempF != null ? `${weather.tempF}°F` : null, lang === 'ko' ? weather.labelKo : weather.labelEn]
+        .filter(Boolean)
+        .join(' · ')
+    : '';
+  useEffect(
+    () => () => {
+      if (weatherTipTimer.current) clearTimeout(weatherTipTimer.current);
+    },
+    []
+  );
+  const toggleWeatherTip = () => {
+    if (weatherTipTimer.current) clearTimeout(weatherTipTimer.current);
+    if (weatherTipOpen) {
+      setWeatherTipOpen(false);
+      return;
+    }
+    setWeatherTipOpen(true);
+    weatherTipTimer.current = setTimeout(() => setWeatherTipOpen(false), 3200);
+  };
+
   return (
     <header className="app-header">
       <div className="header-top">
@@ -21,7 +47,26 @@ export default function Header({ t, lang, setLang, theme, setTheme, member, now,
           <img className="brand-logo" src={asset('icons/logo-mark.png')} alt="Loma Linda Running Club" />
           <div className="brand-text">
             <div className="brand-name">{t('common.appName')}</div>
-            <div className="header-date">{fmtDateDow(now, lang)}</div>
+            <div className="header-date">
+              <span className="header-date-text">{fmtDateDow(now, lang)}</span>
+              {weather && weatherDesc ? (
+                <span className="header-weather-wrap">
+                  <button
+                    type="button"
+                    className="header-weather"
+                    onClick={toggleWeatherTip}
+                    aria-label={weatherDesc}
+                    aria-expanded={weatherTipOpen}
+                    title={weatherDesc}
+                  >
+                    <span aria-hidden="true">{weather.emoji}</span>
+                  </button>
+                  <span className={`header-weather-pill ${weatherTipOpen ? 'is-open' : ''}`} role="status" aria-live="polite">
+                    {weatherDesc}
+                  </span>
+                </span>
+              ) : null}
+            </div>
           </div>
         </div>
         <div className="header-toggles">

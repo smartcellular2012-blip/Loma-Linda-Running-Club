@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import Avatar from './Avatar';
 import Icon from './Icon';
 import { ConfirmModal, Modal, Segmented } from './ui';
@@ -21,7 +21,6 @@ import {
 } from '../lib/logic';
 import { normalizeAvatar } from '../lib/avatar';
 import { ocrImage, parseRunText } from '../lib/image';
-import { useLiveWeather } from '../lib/weather';
 
 const DOW_LABELS = {
   en: ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'],
@@ -238,34 +237,9 @@ export default function HomeTab({
   const lvl = getLevel(totalMi);
   const weekStats = memberPeriodStats(myRuns, 'week', now);
   const flags = weekDayFlags(myRuns, now);
+  const todayIdx = now.getDay();
   const liveOn = isLiveNow(me, now);
   const liveOthers = data.members.filter((m) => m.id !== me.id && isLiveNow(m, now));
-
-  // ---- live weather next to today's weekday label ----
-  const weather = useLiveWeather();
-  const todayIdx = now.getDay();
-  const [weatherTipOpen, setWeatherTipOpen] = useState(false);
-  const weatherTipTimer = useRef(null);
-  const weatherDesc = weather
-    ? ['Loma Linda', weather.tempF != null ? `${weather.tempF}°F` : null, lang === 'ko' ? weather.labelKo : weather.labelEn]
-        .filter(Boolean)
-        .join(' · ')
-    : '';
-  useEffect(
-    () => () => {
-      if (weatherTipTimer.current) clearTimeout(weatherTipTimer.current);
-    },
-    []
-  );
-  const toggleWeatherTip = () => {
-    if (weatherTipTimer.current) clearTimeout(weatherTipTimer.current);
-    if (weatherTipOpen) {
-      setWeatherTipOpen(false);
-      return;
-    }
-    setWeatherTipOpen(true);
-    weatherTipTimer.current = setTimeout(() => setWeatherTipOpen(false), 3200);
-  };
 
   // ---- announcements ----
   const announcements = useMemo(
@@ -762,40 +736,18 @@ export default function HomeTab({
           </div>
         </div>
 
-        <div className="week-days-wrap">
-          {weather && weatherDesc ? (
-            <div className={`weather-pill ${weatherTipOpen ? 'is-open' : ''}`} role="status" aria-live="polite">
-              {weatherDesc}
-            </div>
-          ) : null}
-          <div className="week-days">
-            {(DOW_LABELS[lang] || DOW_LABELS.en).map((label, i) => {
-              const isToday = i === todayIdx;
-              const showWeather = isToday && weather;
-              return (
-                <div key={label} className={`day-col ${isToday ? 'is-today' : ''}`}>
-                  <span className={`day-label ${isToday ? 'is-today' : ''}`}>
-                    {label}
-                    {showWeather ? (
-                      <button
-                        type="button"
-                        className="day-weather"
-                        onClick={toggleWeatherTip}
-                        aria-label={weatherDesc}
-                        aria-expanded={weatherTipOpen}
-                        title={weatherDesc}
-                      >
-                        <span aria-hidden="true">{weather.emoji}</span>
-                      </button>
-                    ) : null}
-                  </span>
-                  <span className={`day-dot ${flags[i] ? 'is-run' : ''}`} aria-label={flags[i] ? 'run' : 'rest'}>
-                    {flags[i] ? <Icon name="check" size={15} strokeWidth={2.4} /> : <span className="day-dash">—</span>}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
+        <div className="week-days">
+          {(DOW_LABELS[lang] || DOW_LABELS.en).map((label, i) => {
+            const isToday = i === todayIdx;
+            return (
+              <div key={label} className={`day-col ${isToday ? 'is-today' : ''}`}>
+                <span className={`day-label ${isToday ? 'is-today' : ''}`}>{label}</span>
+                <span className={`day-dot ${flags[i] ? 'is-run' : ''}`} aria-label={flags[i] ? 'run' : 'rest'}>
+                  {flags[i] ? <Icon name="check" size={15} strokeWidth={2.4} /> : <span className="day-dash">—</span>}
+                </span>
+              </div>
+            );
+          })}
         </div>
 
         <button type="button" className={`live-btn ${liveOn ? 'is-live' : ''}`} onClick={toggleLive}>

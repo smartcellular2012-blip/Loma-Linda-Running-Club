@@ -539,9 +539,77 @@ code {
 }
 
 .header-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: nowrap;
   font-size: 12.5px;
   color: var(--muted);
   font-weight: 600;
+  white-space: nowrap;
+}
+
+.header-date-text {
+  white-space: nowrap;
+}
+
+.header-weather-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.header-weather {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0 1px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.header-weather > span {
+  display: inline-block;
+  line-height: 1;
+}
+
+.header-weather:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 5px;
+}
+
+.header-weather-pill {
+  position: absolute;
+  left: -2px;
+  top: calc(100% + 7px);
+  z-index: 5;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--toast-bg);
+  color: var(--toast-text);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  box-shadow: 0 6px 16px rgba(24, 32, 44, 0.22);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-3px);
+  pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s ease;
+}
+
+.header-weather-pill.is-open {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
 }
 
 .header-toggles {
@@ -1086,10 +1154,6 @@ code {
   font-weight: 750;
 }
 
-.week-days-wrap {
-  position: relative;
-}
-
 .week-days {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -1120,61 +1184,6 @@ code {
 
 .day-label.is-today {
   letter-spacing: 0;
-}
-
-.day-weather {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-size: 12px;
-  line-height: 1;
-  letter-spacing: 0;
-  cursor: pointer;
-}
-
-.day-weather > span {
-  display: inline-block;
-  line-height: 1;
-  transform: translateY(-1px);
-}
-
-.day-weather:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  border-radius: 5px;
-}
-
-.weather-pill {
-  position: absolute;
-  left: 0;
-  bottom: calc(100% + 6px);
-  z-index: 4;
-  padding: 5px 11px;
-  border-radius: 999px;
-  background: var(--toast-bg);
-  color: var(--toast-text);
-  font-size: 11.5px;
-  font-weight: 700;
-  line-height: 1.3;
-  white-space: nowrap;
-  box-shadow: 0 6px 16px rgba(24, 32, 44, 0.22);
-  opacity: 0;
-  visibility: hidden;
-  transform: translateY(3px);
-  pointer-events: none;
-  transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s ease;
-}
-
-.weather-pill.is-open {
-  opacity: 1;
-  visibility: visible;
-  transform: translateY(0);
 }
 
 .day-dot {

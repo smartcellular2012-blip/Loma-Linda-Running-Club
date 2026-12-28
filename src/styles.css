@@ -539,6 +539,7 @@ code {
 }
 
 .header-date {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -554,7 +555,6 @@ code {
 }
 
 .header-weather-wrap {
-  position: relative;
   display: inline-flex;
   align-items: center;
 }
@@ -587,7 +587,7 @@ code {
 
 .header-weather-pill {
   position: absolute;
-  left: -2px;
+  left: 0;
   top: calc(100% + 7px);
   z-index: 5;
   padding: 5px 11px;

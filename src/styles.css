@@ -4559,9 +4559,86 @@ button.podium-slot:active {
   white-space: nowrap;
 }
 
-.mstat-run-chevron {
+.mstat-run-cue {
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
   color: var(--muted);
+  background: var(--surface-2);
+  box-shadow: var(--card-shadow-sm);
+  transition: transform 0.24s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+.mstat-run-item.is-open .mstat-run-cue {
+  transform: rotate(180deg);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.mstat-run-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.28s ease;
+}
+
+.mstat-run-collapse-inner {
+  min-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.2s ease, visibility 0s linear 0.28s;
+}
+
+.mstat-run-item.is-open .mstat-run-collapse {
+  grid-template-rows: 1fr;
+}
+
+.mstat-run-item.is-open .mstat-run-collapse-inner {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.24s ease 0.04s, visibility 0s;
+}
+
+.mstat-run-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 6px 4px;
+  margin-top: 2px;
+  border-top: 1px solid var(--border);
+}
+
+.mstat-run-note {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.mstat-run-photo-btn {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+.mstat-run-photo {
+  display: block;
+  width: 100%;
+  max-height: 240px;
+  object-fit: cover;
+  border-radius: 14px;
+  box-shadow: var(--card-shadow-sm);
 }
 
 /* Collapsible Recent Runs card (same toggle style as Log a Run) */
@@ -4639,12 +4716,16 @@ button.podium-slot:active {
 .mstat-run-item {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 0;
 }
 
 .mstat-run-item.has-actions {
-  padding-bottom: 10px;
+  padding-bottom: 6px;
   border-bottom: 1px solid var(--border);
+}
+
+.mstat-run-item.is-open.has-actions {
+  padding-bottom: 10px;
 }
 
 .mstat-run-item.has-actions:last-child {
@@ -4653,7 +4734,7 @@ button.podium-slot:active {
 }
 
 .mstat-run-actions {
-  padding-left: 6px;
+  padding-left: 0;
 }
 
 /* ---- Badges ---- */

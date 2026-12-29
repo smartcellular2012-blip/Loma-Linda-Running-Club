@@ -42,6 +42,8 @@ function runTile(run) {
 export default function MemberStatView({ member, me, runs, t, lang, now, onClose, onEditSelf, embedded = false, onMakeFinishCard, onDeleteRun, children }) {
   const [photoRun, setPhotoRun] = useState(null);
   const [showAllRuns, setShowAllRuns] = useState(false);
+  // Each individual run row can be tapped to reveal all of its recorded info.
+  const [expandedRunId, setExpandedRunId] = useState(null);
   // Recent Runs is collapsible: starts collapsed inside My Stat (embedded) and
   // open in the full-screen member view.
   const [runsOpen, setRunsOpen] = useState(!embedded);
@@ -72,6 +74,7 @@ export default function MemberStatView({ member, me, runs, t, lang, now, onClose
     setShowAllRuns(false);
     setRunsOpen(!embedded);
     setPhotoRun(null);
+    setExpandedRunId(null);
   }, [memberId, embedded]);
 
   // Escape closes the view (unless the photo preview modal is open on top).
@@ -361,57 +364,120 @@ export default function MemberStatView({ member, me, runs, t, lang, now, onClose
                       const metaParts = [];
                       if (pace != null) metaParts.push(`${fmtDuration(pace)} /mi`);
                       if (hasDur) metaParts.push(fmtDuration(r.duration_sec));
-                      const content = (
-                        <>
-                          <span className={`mstat-run-tile mstat-tone-${tile.tone}`}>
-                            <Icon name={tile.icon} size={20} />
-                          </span>
-                          <span className="mstat-run-main">
-                            <span className="mstat-run-title">{r.note ? r.note : t('memberstat.runFallback')}</span>
-                            <span className="mstat-run-date">{fmtDateDow(r.run_date, lang)}</span>
-                          </span>
-                          <span className="mstat-run-right">
-                            <span className="mstat-run-mi">{fmtMiles(r.distance_mi)} mi</span>
-                            <span className="mstat-run-meta">{metaParts.length ? metaParts.join(' · ') : '—'}</span>
-                          </span>
-                          {r.photo_url ? <Icon name="chevronRight" size={16} className="mstat-run-chevron" /> : null}
-                        </>
-                      );
+                      const runOpen = expandedRunId === r.id;
+                      const runBodyId = `mstat-run-body-${r.id}`;
+                      const hasElev = r.elevation_ft != null && r.elevation_ft !== '';
+                      const hasCal = r.calories != null && r.calories !== '';
+                      const hasHr = r.heart_rate != null && r.heart_rate !== '';
+                      const tagList = (r.tags || []).filter(Boolean);
                       return (
-                        <div key={r.id} className={`mstat-run-item ${canManageRuns ? 'has-actions' : ''}`}>
-                          {r.photo_url ? (
-                            <button
-                              type="button"
-                              className="mstat-run-row is-clickable"
-                              onClick={() => setPhotoRun(r)}
-                            >
-                              {content}
-                            </button>
-                          ) : (
-                            <div className="mstat-run-row">{content}</div>
-                          )}
-                          {canManageRuns ? (
-                            <div className="record-actions mstat-run-actions">
-                              {onMakeFinishCard ? (
-                                <button
-                                  type="button"
-                                  className="btn btn-mini btn-accent-soft"
-                                  onClick={() => onMakeFinishCard(r)}
-                                >
-                                  <Icon name="image" size={14} /> {t('mystat.makeFinishCard')}
-                                </button>
-                              ) : null}
-                              {onDeleteRun ? (
-                                <button
-                                  type="button"
-                                  className="btn btn-mini btn-danger-soft"
-                                  onClick={() => onDeleteRun(r)}
-                                >
-                                  <Icon name="trash" size={14} /> {t('mystat.deleteRecord')}
-                                </button>
-                              ) : null}
+                        <div
+                          key={r.id}
+                          className={`mstat-run-item ${runOpen ? 'is-open' : ''} ${canManageRuns ? 'has-actions' : ''}`}
+                        >
+                          <button
+                            type="button"
+                            className="mstat-run-row is-clickable"
+                            onClick={() => setExpandedRunId((v) => (v === r.id ? null : r.id))}
+                            aria-expanded={runOpen}
+                            aria-controls={runBodyId}
+                          >
+                            <span className={`mstat-run-tile mstat-tone-${tile.tone}`}>
+                              <Icon name={tile.icon} size={20} />
+                            </span>
+                            <span className="mstat-run-main">
+                              <span className="mstat-run-title">{r.note ? r.note : t('memberstat.runFallback')}</span>
+                              <span className="mstat-run-date">{fmtDateDow(r.run_date, lang)}</span>
+                            </span>
+                            <span className="mstat-run-right">
+                              <span className="mstat-run-mi">{fmtMiles(r.distance_mi)} mi</span>
+                              <span className="mstat-run-meta">{metaParts.length ? metaParts.join(' · ') : '—'}</span>
+                            </span>
+                            <span className="mstat-run-cue" aria-hidden="true">
+                              <Icon name="chevronDown" size={15} strokeWidth={2.4} />
+                            </span>
+                          </button>
+                          <div id={runBodyId} className="mstat-run-collapse">
+                            <div className="mstat-run-collapse-inner">
+                              <div className="mstat-run-detail">
+                                {r.note ? <p className="mstat-run-note">{r.note}</p> : null}
+                                {tagList.length ? (
+                                  <div className="tag-row">
+                                    {tagList.map((tag) => (
+                                      <span key={tag} className="tag-pill">
+                                        #{tag}
+                                      </span>
+                                    ))}
+                                  </div>
+                                ) : null}
+                                <div className="pill-row">
+                                  <span className="metric-pill">
+                                    {t('memberstat.distancePill')} <strong>{fmtMiles(r.distance_mi)} mi</strong>
+                                  </span>
+                                  {hasDur ? (
+                                    <span className="metric-pill">
+                                      {t('memberstat.timePill')} <strong>{fmtDuration(r.duration_sec)}</strong>
+                                    </span>
+                                  ) : null}
+                                  {pace != null ? (
+                                    <span className="metric-pill">
+                                      {t('home.pace')} <strong>{fmtDuration(pace)} /mi</strong>
+                                    </span>
+                                  ) : null}
+                                  {hasElev ? (
+                                    <span className="metric-pill">
+                                      {t('home.elevationPill')} <strong>{r.elevation_ft} ft</strong>
+                                    </span>
+                                  ) : null}
+                                  {hasCal ? (
+                                    <span className="metric-pill">
+                                      {t('home.caloriesPill')} <strong>{r.calories} Cal</strong>
+                                    </span>
+                                  ) : null}
+                                  {hasHr ? (
+                                    <span className="metric-pill">
+                                      {t('home.heartRatePill')} <strong>{r.heart_rate} bpm</strong>
+                                    </span>
+                                  ) : null}
+                                </div>
+                                {r.photo_url ? (
+                                  <button
+                                    type="button"
+                                    className="mstat-run-photo-btn"
+                                    onClick={() => setPhotoRun(r)}
+                                    aria-label={t('memberstat.photoTitle', {
+                                      name: member.name,
+                                      date: fmtDateFull(r.run_date, lang),
+                                    })}
+                                  >
+                                    <img className="mstat-run-photo" src={r.photo_url} alt="" loading="lazy" />
+                                  </button>
+                                ) : null}
+                                {canManageRuns ? (
+                                  <div className="record-actions mstat-run-actions">
+                                    {onMakeFinishCard ? (
+                                      <button
+                                        type="button"
+                                        className="btn btn-mini btn-accent-soft"
+                                        onClick={() => onMakeFinishCard(r)}
+                                      >
+                                        <Icon name="image" size={14} /> {t('mystat.makeFinishCard')}
+                                      </button>
+                                    ) : null}
+                                    {onDeleteRun ? (
+                                      <button
+                                        type="button"
+                                        className="btn btn-mini btn-danger-soft"
+                                        onClick={() => onDeleteRun(r)}
+                                      >
+                                        <Icon name="trash" size={14} /> {t('mystat.deleteRecord')}
+                                      </button>
+                                    ) : null}
+                                  </div>
+                                ) : null}
+                              </div>
                             </div>
-                          ) : null}
+                          </div>
                         </div>
                       );
                     })}

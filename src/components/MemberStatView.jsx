@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import Avatar from './Avatar';
 import Icon from './Icon';
 import { Modal } from './ui';
@@ -39,9 +39,13 @@ function runTile(run) {
 // Full-screen member profile ("Member Stat"), modeled on Tom's reference screen.
 // When `embedded` is true it renders inline (used at the top of the My Stat
 // tab) without the fixed overlay, scroll lock, Escape-to-close or back arrow.
-export default function MemberStatView({ member, me, runs, t, lang, now, onClose, onEditSelf, embedded = false, children }) {
+export default function MemberStatView({ member, me, runs, t, lang, now, onClose, onEditSelf, embedded = false, onMakeFinishCard, onDeleteRun, children }) {
   const [photoRun, setPhotoRun] = useState(null);
   const [showAllRuns, setShowAllRuns] = useState(false);
+  // Recent Runs is collapsible: starts collapsed inside My Stat (embedded) and
+  // open in the full-screen member view.
+  const [runsOpen, setRunsOpen] = useState(!embedded);
+  const runsBodyId = useId();
   const scrollRef = useRef(null);
 
   const memberId = member ? member.id : null;
@@ -66,8 +70,9 @@ export default function MemberStatView({ member, me, runs, t, lang, now, onClose
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
     setShowAllRuns(false);
+    setRunsOpen(!embedded);
     setPhotoRun(null);
-  }, [memberId]);
+  }, [memberId, embedded]);
 
   // Escape closes the view (unless the photo preview modal is open on top).
   useEffect(() => {
@@ -92,6 +97,7 @@ export default function MemberStatView({ member, me, runs, t, lang, now, onClose
   const earned = s.challenges.filter((c) => c.done);
   const upcoming = s.challenges.filter((c) => !c.done);
   const orderedBadges = [...earned, ...upcoming];
+  const canManageRuns = Boolean(onMakeFinishCard || onDeleteRun);
 
   const shell = (
     <div className="mstat-shell">
@@ -312,61 +318,108 @@ export default function MemberStatView({ member, me, runs, t, lang, now, onClose
           </div>
         </section>
 
-        {/* ---------- Recent Runs ---------- */}
-        <section className="card mstat-runs-card">
-          <div className="mstat-card-head">
-            <h3>{t('memberstat.recentRuns')}</h3>
-            {s.runs.length > 5 ? (
-              <button type="button" className="mstat-link-btn" onClick={() => setShowAllRuns((v) => !v)}>
-                {showAllRuns ? t('memberstat.showLess') : t('memberstat.seeAll')}
-                <Icon name={showAllRuns ? 'chevronUp' : 'chevronRight'} size={14} />
-              </button>
-            ) : null}
+        {/* ---------- Recent Runs (collapsible) ---------- */}
+        <section className={`card mstat-runs-card ${runsOpen ? 'is-open' : ''}`}>
+          <div className="mstat-card-head mstat-runs-head">
+            <button
+              type="button"
+              className="log-toggle mstat-runs-toggle"
+              onClick={() => setRunsOpen((v) => !v)}
+              aria-expanded={runsOpen}
+              aria-controls={runsBodyId}
+            >
+              <span className="mstat-runs-title-wrap">
+                <span className="mstat-runs-title">{t('memberstat.recentRuns')}</span>
+                {s.runs.length ? (
+                  <span className="mstat-runs-count-pill">{t('mystat.recordsCount', { n: s.runs.length })}</span>
+                ) : null}
+              </span>
+              <span className="log-toggle-cue" aria-hidden="true">
+                <Icon name={runsOpen ? 'chevronUp' : 'chevronDown'} size={18} strokeWidth={2.4} />
+              </span>
+            </button>
           </div>
-          {!recentRuns.length ? (
-            <p className="mstat-empty muted small">{t('memberstat.noRuns')}</p>
-          ) : (
-            <div className="mstat-run-list">
-              {recentRuns.map((r) => {
-                const tile = runTile(r);
-                const pace = paceSec(r.distance_mi, r.duration_sec);
-                const hasDur = Number(r.duration_sec) > 0;
-                const metaParts = [];
-                if (pace != null) metaParts.push(`${fmtDuration(pace)} /mi`);
-                if (hasDur) metaParts.push(fmtDuration(r.duration_sec));
-                const content = (
-                  <>
-                    <span className={`mstat-run-tile mstat-tone-${tile.tone}`}>
-                      <Icon name={tile.icon} size={20} />
-                    </span>
-                    <span className="mstat-run-main">
-                      <span className="mstat-run-title">{r.note ? r.note : t('memberstat.runFallback')}</span>
-                      <span className="mstat-run-date">{fmtDateDow(r.run_date, lang)}</span>
-                    </span>
-                    <span className="mstat-run-right">
-                      <span className="mstat-run-mi">{fmtMiles(r.distance_mi)} mi</span>
-                      <span className="mstat-run-meta">{metaParts.length ? metaParts.join(' · ') : '—'}</span>
-                    </span>
-                    {r.photo_url ? <Icon name="chevronRight" size={16} className="mstat-run-chevron" /> : null}
-                  </>
-                );
-                return r.photo_url ? (
-                  <button
-                    key={r.id}
-                    type="button"
-                    className="mstat-run-row is-clickable"
-                    onClick={() => setPhotoRun(r)}
-                  >
-                    {content}
-                  </button>
-                ) : (
-                  <div key={r.id} className="mstat-run-row">
-                    {content}
+          <div id={runsBodyId} className="log-collapse">
+            <div className="log-collapse-inner">
+              <div className="mstat-runs-body">
+                {s.runs.length > 5 ? (
+                  <div className="mstat-runs-more">
+                    <button type="button" className="mstat-link-btn" onClick={() => setShowAllRuns((v) => !v)}>
+                      {showAllRuns ? t('memberstat.showLess') : t('memberstat.seeAll')}
+                      <Icon name={showAllRuns ? 'chevronUp' : 'chevronRight'} size={14} />
+                    </button>
                   </div>
-                );
-              })}
+                ) : null}
+                {!recentRuns.length ? (
+                  <p className="mstat-empty muted small">{t('memberstat.noRuns')}</p>
+                ) : (
+                  <div className="mstat-run-list">
+                    {recentRuns.map((r) => {
+                      const tile = runTile(r);
+                      const pace = paceSec(r.distance_mi, r.duration_sec);
+                      const hasDur = Number(r.duration_sec) > 0;
+                      const metaParts = [];
+                      if (pace != null) metaParts.push(`${fmtDuration(pace)} /mi`);
+                      if (hasDur) metaParts.push(fmtDuration(r.duration_sec));
+                      const content = (
+                        <>
+                          <span className={`mstat-run-tile mstat-tone-${tile.tone}`}>
+                            <Icon name={tile.icon} size={20} />
+                          </span>
+                          <span className="mstat-run-main">
+                            <span className="mstat-run-title">{r.note ? r.note : t('memberstat.runFallback')}</span>
+                            <span className="mstat-run-date">{fmtDateDow(r.run_date, lang)}</span>
+                          </span>
+                          <span className="mstat-run-right">
+                            <span className="mstat-run-mi">{fmtMiles(r.distance_mi)} mi</span>
+                            <span className="mstat-run-meta">{metaParts.length ? metaParts.join(' · ') : '—'}</span>
+                          </span>
+                          {r.photo_url ? <Icon name="chevronRight" size={16} className="mstat-run-chevron" /> : null}
+                        </>
+                      );
+                      return (
+                        <div key={r.id} className={`mstat-run-item ${canManageRuns ? 'has-actions' : ''}`}>
+                          {r.photo_url ? (
+                            <button
+                              type="button"
+                              className="mstat-run-row is-clickable"
+                              onClick={() => setPhotoRun(r)}
+                            >
+                              {content}
+                            </button>
+                          ) : (
+                            <div className="mstat-run-row">{content}</div>
+                          )}
+                          {canManageRuns ? (
+                            <div className="record-actions mstat-run-actions">
+                              {onMakeFinishCard ? (
+                                <button
+                                  type="button"
+                                  className="btn btn-mini btn-accent-soft"
+                                  onClick={() => onMakeFinishCard(r)}
+                                >
+                                  <Icon name="image" size={14} /> {t('mystat.makeFinishCard')}
+                                </button>
+                              ) : null}
+                              {onDeleteRun ? (
+                                <button
+                                  type="button"
+                                  className="btn btn-mini btn-danger-soft"
+                                  onClick={() => onDeleteRun(r)}
+                                >
+                                  <Icon name="trash" size={14} /> {t('mystat.deleteRecord')}
+                                </button>
+                              ) : null}
+                            </div>
+                          ) : null}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </div>
-          )}
+          </div>
         </section>
 
         {/* ---------- Badges ---------- */}

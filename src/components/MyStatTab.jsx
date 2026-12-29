@@ -7,11 +7,8 @@ import CharacterCustomizer from './CharacterCustomizer';
 import MemberStatView from './MemberStatView';
 import { normalizeAvatar } from '../lib/avatar';
 import {
-  fmtDateFull,
-  fmtDuration,
   fmtDurationWords,
   fmtMiles,
-  fmtPace,
 } from '../lib/logic';
 
 export default function MyStatTab({
@@ -100,9 +97,6 @@ export default function MyStatTab({
   // ---- finish card ----
   const [finishRun, setFinishRun] = useState(null);
 
-  // ---- My workout records section (collapsed by default) ----
-  const [recordsOpen, setRecordsOpen] = useState(false);
-
   // ---- change password ----
   const [curPw, setCurPw] = useState('');
   const [newPw, setNewPw] = useState('');
@@ -156,6 +150,8 @@ export default function MyStatTab({
         now={now}
         embedded
         onEditSelf={openAvatarEditor}
+        onMakeFinishCard={setFinishRun}
+        onDeleteRun={setRunToDelete}
       >
         {/* ---------- Extra summary (Total time / Cheers received) ---------- */}
         <section className="mystat-extra-grid">
@@ -194,81 +190,6 @@ export default function MyStatTab({
             onOpenMember={onOpenMember}
           />
         ) : null}
-
-        {/* ---------- My workout records (collapsible, collapsed by default) ---------- */}
-        <section className={`card records-section records-card ${recordsOpen ? 'is-open' : ''}`}>
-          <h2 className="records-heading">
-            <button
-              type="button"
-              className="log-toggle records-toggle"
-              onClick={() => setRecordsOpen((o) => !o)}
-              aria-expanded={recordsOpen}
-              aria-controls="mystat-records-body"
-            >
-              <span className="card-title log-toggle-title records-toggle-title">
-                {t('mystat.myRecords')}
-                {myRuns.length ? (
-                  <span className="records-count-pill">{t('mystat.recordsCount', { n: myRuns.length })}</span>
-                ) : null}
-              </span>
-              <span className="log-toggle-cue" aria-hidden="true">
-                <Icon name={recordsOpen ? 'chevronUp' : 'chevronDown'} size={18} strokeWidth={2.4} />
-              </span>
-            </button>
-          </h2>
-          <div id="mystat-records-body" className="log-collapse">
-            <div className="log-collapse-inner">
-              <div className="records-list">
-                {!myRuns.length ? (
-                  <div className="card empty-card">{t('mystat.noRecords')}</div>
-                ) : (
-                  myRuns.map((r) => (
-                    <div key={r.id} className="card record-card">
-                      <div className="record-head">
-                        <span className="record-date">{fmtDateFull(r.run_date, lang)}</span>
-                        <span className="record-main">
-                          <strong>{fmtMiles(r.distance_mi)} mi</strong> · {fmtDuration(r.duration_sec)}
-                        </span>
-                      </div>
-                      {r.note ? <p className="record-note">“{r.note}”</p> : null}
-                      <div className="pill-row">
-                        {Number(r.duration_sec) > 0 ? (
-                          <span className="metric-pill">
-                            {t('home.pace')} <strong>{fmtPace(r.distance_mi, r.duration_sec)} /mi</strong>
-                          </span>
-                        ) : null}
-                        {r.elevation_ft != null ? (
-                          <span className="metric-pill">
-                            {t('home.elevationPill')} <strong>{r.elevation_ft} ft</strong>
-                          </span>
-                        ) : null}
-                        {r.calories != null ? (
-                          <span className="metric-pill">
-                            {t('home.caloriesPill')} <strong>{r.calories} Cal</strong>
-                          </span>
-                        ) : null}
-                        {r.heart_rate != null ? (
-                          <span className="metric-pill">
-                            {t('home.heartRatePill')} <strong>{r.heart_rate} bpm</strong>
-                          </span>
-                        ) : null}
-                      </div>
-                      {r.photo_url ? <img className="record-photo" src={r.photo_url} alt="" loading="lazy" /> : null}
-                      <div className="record-actions">
-                        <button type="button" className="btn btn-mini btn-accent-soft" onClick={() => setFinishRun(r)}>
-                          <Icon name="image" size={14} /> {t('mystat.makeFinishCard')}
-                        </button>
-                        <button type="button" className="btn btn-mini btn-danger-soft" onClick={() => setRunToDelete(r)}>
-                          <Icon name="trash" size={14} /> {t('mystat.deleteRecord')}
-                        </button>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          </div>
-        </section>
 
         {/* ---------- Password for a new device ---------- */}
         <section className="card password-card">

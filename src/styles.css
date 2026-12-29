@@ -4564,6 +4564,98 @@ button.podium-slot:active {
   color: var(--muted);
 }
 
+/* Collapsible Recent Runs card (same toggle style as Log a Run) */
+.mstat-runs-card {
+  gap: 0;
+}
+
+.mstat-runs-head {
+  display: block;
+}
+
+.mstat-runs-toggle {
+  gap: 10px;
+}
+
+.mstat-runs-title-wrap {
+  flex: 1;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mstat-runs-title {
+  font-size: 15.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.mstat-runs-count-pill {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+  border-radius: 999px;
+  padding: 2px 9px;
+}
+
+[data-theme='dark'] .mstat-runs-count-pill {
+  color: #ff9c82;
+}
+
+.mstat-runs-card.is-open .log-toggle-cue {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.mstat-runs-card.is-open .log-collapse {
+  grid-template-rows: 1fr;
+}
+
+.mstat-runs-card.is-open .log-collapse-inner {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.24s ease 0.04s, visibility 0s;
+}
+
+.mstat-runs-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 14px;
+}
+
+.mstat-runs-more {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.mstat-run-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mstat-run-item.has-actions {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.mstat-run-item.has-actions:last-child {
+  padding-bottom: 2px;
+  border-bottom: 0;
+}
+
+.mstat-run-actions {
+  padding-left: 6px;
+}
+
 /* ---- Badges ---- */
 .mstat-badges-strip {
   display: flex;

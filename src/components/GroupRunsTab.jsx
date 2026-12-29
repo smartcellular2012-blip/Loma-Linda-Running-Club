@@ -1,8 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Avatar from './Avatar';
 import Icon from './Icon';
 import { ConfirmModal, Modal } from './ui';
 import { blobToDataUrl, ocrImage, parseRunText } from '../lib/image';
-import { fmtDuration, fmtMiles, paceSec } from '../lib/logic';
+import { fmtDateTimeShort, fmtDuration, fmtMiles, paceSec } from '../lib/logic';
+import {
+  applyReactionToggle,
+  normalizeGroupRunComments,
+  normalizeGroupRunReactions,
+} from '../lib/api';
 
 // Group Runs (Team Ranking → 그룹런 / Group Runs) — monthly calendar + photo-on-top
 // run cards. Coach and delegated Group Run Admins can add / edit / delete runs.
@@ -27,6 +33,10 @@ export const GROUP_RUN_LOCATIONS = [
   'Citrus Trails Community Park',
   'Orange Blossom Trail',
 ];
+
+// Reaction emojis for Group Run cards: the Club Feed set (👏 🔥 ❤️ 💪) plus
+// running & celebration additions (🏃 🎉 🙌).
+export const GROUP_RUN_EMOJIS = ['👏', '🔥', '❤️', '💪', '🏃', '🎉', '🙌'];
 
 // Returns the canonical preset for a value (case-insensitive exact match) or ''.
 export function matchPresetLocation(value) {
@@ -187,11 +197,70 @@ async function compressGroupPhoto(file, maxWidth = 1280, quality = 0.78) {
   }
 }
 
-function GroupRunCard({ run, members, t, lang, isManager, onEdit, onDelete, onOpenPhoto }) {
+function GroupRunCard({
+  run,
+  members,
+  me,
+  t,
+  lang,
+  isManager,
+  onEdit,
+  onDelete,
+  onOpenPhoto,
+  onReact,
+  onAddComment,
+  onDeleteComment,
+}) {
   const photos = Array.isArray(run.photos) ? run.photos.filter(Boolean) : [];
   const [idx, setIdx] = useState(0);
   const touchX = useRef(null);
   const safeIdx = photos.length ? Math.min(idx, photos.length - 1) : 0;
+
+  const reactions = useMemo(() => normalizeGroupRunReactions(run.reactions), [run.reactions]);
+  const comments = useMemo(() => normalizeGroupRunComments(run.comments), [run.comments]);
+  const membersById = useMemo(() => {
+    const map = {};
+    for (const m of members || []) map[m.id] = m;
+    return map;
+  }, [members]);
+  const [commentText, setCommentText] = useState('');
+  const [posting, setPosting] = useState(false);
+  const [busyEmoji, setBusyEmoji] = useState('');
+  const [busyDeleteId, setBusyDeleteId] = useState('');
+  const myId = me && me.id ? me.id : '';
+
+  const tapReaction = async (emoji) => {
+    if (!myId || busyEmoji) return;
+    const mine = (reactions[emoji] || []).includes(myId);
+    setBusyEmoji(emoji);
+    try {
+      await onReact?.(run.id, emoji, mine);
+    } finally {
+      setBusyEmoji('');
+    }
+  };
+
+  const submitComment = async () => {
+    const text = commentText.trim();
+    if (!text || posting || !myId) return;
+    setPosting(true);
+    try {
+      const ok = await onAddComment?.(run.id, text);
+      if (ok) setCommentText('');
+    } finally {
+      setPosting(false);
+    }
+  };
+
+  const removeComment = async (commentId) => {
+    if (busyDeleteId) return;
+    setBusyDeleteId(commentId);
+    try {
+      await onDeleteComment?.(run.id, commentId);
+    } finally {
+      setBusyDeleteId('');
+    }
+  };
 
   useEffect(() => {
     if (idx >= photos.length) setIdx(0);
@@ -332,6 +401,98 @@ function GroupRunCard({ run, members, t, lang, isManager, onEdit, onDelete, onOp
           </div>
         ) : null}
 
+        {/* Reactions + comments (v24) — underneath the details / attendees */}
+        <div className="gr-social">
+          <div className="gr-reactions" role="group" aria-label={t('groupRuns.reactionsAria')}>
+            {GROUP_RUN_EMOJIS.map((emoji) => {
+              const ids = reactions[emoji] || [];
+              const count = ids.length;
+              const mine = Boolean(myId) && ids.includes(myId);
+              return (
+                <button
+                  key={emoji}
+                  type="button"
+                  className={`react-btn gr-react-btn ${mine ? 'is-active' : ''}`}
+                  onClick={() => tapReaction(emoji)}
+                  aria-pressed={mine}
+                  aria-label={t('groupRuns.reactAria', { emoji })}
+                  disabled={!myId || Boolean(busyEmoji)}
+                >
+                  <span className="react-emoji">{emoji}</span>
+                  <span className="react-count">{count}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="comments-box gr-comments-box">
+            <div className="gr-comments-head">
+              <Icon name="message" size={13} />
+              <span>{t('groupRuns.commentsCount', { n: comments.length })}</span>
+            </div>
+            {comments.length ? (
+              <ul className="comment-list gr-comment-list">
+                {comments.map((c) => {
+                  const author = membersById[c.member_id];
+                  const authorName = (author && author.name) || c.author_name || '—';
+                  const canDelete = Boolean(
+                    me && (isManager || (c.member_id && c.member_id === me.id))
+                  );
+                  return (
+                    <li key={c.id} className="comment-item gr-comment-item">
+                      <Avatar avatar={author || {}} size="xs" alt={authorName} />
+                      <div className="comment-main">
+                        <div className="comment-meta gr-comment-meta">
+                          <strong>{authorName}</strong>
+                          <span>{fmtDateTimeShort(c.created_at, lang)}</span>
+                          {canDelete ? (
+                            <button
+                              type="button"
+                              className="comment-del"
+                              onClick={() => removeComment(c.id)}
+                              aria-label={t('groupRuns.commentDeleteAria')}
+                              disabled={busyDeleteId === c.id}
+                            >
+                              <Icon name="trash" size={12} />
+                            </button>
+                          ) : null}
+                        </div>
+                        <div className="comment-text">{c.text}</div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="muted small gr-no-comments">{t('groupRuns.noComments')}</p>
+            )}
+            <div className="comment-form gr-comment-form">
+              <input
+                className="input input-sm"
+                value={commentText}
+                onChange={(e) => setCommentText(e.target.value)}
+                placeholder={t('groupRuns.commentPh')}
+                maxLength={300}
+                aria-label={t('groupRuns.commentPh')}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    submitComment();
+                  }
+                }}
+              />
+              <button
+                type="button"
+                className="btn btn-primary btn-mini gr-comment-post"
+                onClick={submitComment}
+                disabled={posting || !commentText.trim() || !myId}
+              >
+                {posting ? t('groupRuns.commentPosting') : t('common.post')}
+              </button>
+            </div>
+          </div>
+        </div>
+
         {isManager ? (
           <div className="gr-card-actions">
             <button type="button" className="btn btn-mini btn-ghost" onClick={() => onEdit(run)}>
@@ -359,6 +520,8 @@ export default function GroupRunsTab({ me, members = [], t, lang = 'en', now, ap
   const [viewMonth, setViewMonth] = useState(todayParts.month);
   const [selectedDate, setSelectedDate] = useState(null);
   const didInit = useRef(false);
+  const runsRef = useRef([]);
+  runsRef.current = runs;
 
   // ---- Load group runs + Going RSVPs (live + local mirror fallback) ----
   useEffect(() => {
@@ -824,6 +987,91 @@ export default function GroupRunsTab({ me, members = [], t, lang = 'en', now, ap
     showToast?.(t('groupRuns.deleted'));
   };
 
+  // ---- Group Run reactions & comments (optimistic, then reconcile) ----
+  const patchRunLocal = useCallback((runId, patch) => {
+    setRuns((prev) => {
+      const next = prev.map((r) => (r.id === runId ? { ...r, ...patch } : r));
+      writeLocal(RUNS_LS_KEY, next);
+      return next;
+    });
+  }, []);
+
+  const reactToRun = useCallback(
+    async (runId, emoji, active) => {
+      if (!me || !me.id) return;
+      const target = runsRef.current.find((r) => r.id === runId);
+      const prevReactions = normalizeGroupRunReactions(target ? target.reactions : null);
+      patchRunLocal(runId, {
+        reactions: applyReactionToggle(prevReactions, me.id, emoji, active),
+      });
+      try {
+        if (!api || typeof api.toggleGroupRunReaction !== 'function') throw new Error('no_api');
+        const saved = await api.toggleGroupRunReaction(runId, me.id, emoji, active);
+        patchRunLocal(runId, { reactions: normalizeGroupRunReactions(saved) });
+      } catch (e) {
+        console.error('[llrc] group run reaction failed', e);
+        patchRunLocal(runId, { reactions: prevReactions });
+        showToast?.(t('groupRuns.reactFailed'), 'error');
+      }
+    },
+    [me, api, patchRunLocal, showToast, t]
+  );
+
+  const addCommentToRun = useCallback(
+    async (runId, text) => {
+      if (!me || !me.id) return false;
+      const clean = String(text || '').trim().slice(0, 300);
+      if (!clean) return false;
+      const target = runsRef.current.find((r) => r.id === runId);
+      const prevComments = normalizeGroupRunComments(target ? target.comments : null);
+      const temp = {
+        id: `temp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        member_id: me.id,
+        author_name: me.name || '',
+        text: clean,
+        created_at: new Date().toISOString(),
+      };
+      patchRunLocal(runId, { comments: [...prevComments, temp] });
+      try {
+        if (!api || typeof api.addGroupRunComment !== 'function') throw new Error('no_api');
+        const saved = await api.addGroupRunComment(runId, {
+          member_id: me.id,
+          author_name: me.name || '',
+          text: clean,
+        });
+        patchRunLocal(runId, { comments: normalizeGroupRunComments(saved) });
+        return true;
+      } catch (e) {
+        console.error('[llrc] group run comment failed', e);
+        patchRunLocal(runId, { comments: prevComments });
+        showToast?.(t('groupRuns.commentFailed'), 'error');
+        return false;
+      }
+    },
+    [me, api, patchRunLocal, showToast, t]
+  );
+
+  const deleteCommentFromRun = useCallback(
+    async (runId, commentId) => {
+      const target = runsRef.current.find((r) => r.id === runId);
+      const prevComments = normalizeGroupRunComments(target ? target.comments : null);
+      patchRunLocal(runId, { comments: prevComments.filter((c) => c.id !== commentId) });
+      try {
+        if (!api || typeof api.deleteGroupRunComment !== 'function') throw new Error('no_api');
+        const saved = await api.deleteGroupRunComment(runId, commentId);
+        patchRunLocal(runId, { comments: normalizeGroupRunComments(saved) });
+        showToast?.(t('groupRuns.commentDeleted'));
+        return true;
+      } catch (e) {
+        console.error('[llrc] group run comment delete failed', e);
+        patchRunLocal(runId, { comments: prevComments });
+        showToast?.(t('common.error'), 'error');
+        return false;
+      }
+    },
+    [api, patchRunLocal, showToast, t]
+  );
+
   return (
     <>
       <section className="card gr-cal-card">
@@ -898,12 +1146,16 @@ export default function GroupRunsTab({ me, members = [], t, lang = 'en', now, ap
               key={run.id}
               run={run}
               members={members}
+              me={me}
               t={t}
               lang={lang}
               isManager={isManager}
               onEdit={openEdit}
               onDelete={setDeleteTarget}
               onOpenPhoto={openPhoto}
+              onReact={reactToRun}
+              onAddComment={addCommentToRun}
+              onDeleteComment={deleteCommentFromRun}
             />
           ))}
         </div>

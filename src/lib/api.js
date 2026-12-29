@@ -92,6 +92,58 @@ function sanitizeGroupRun(run) {
   };
 }
 
+// Group Run reactions: { "👏": [member_id, ...] } (empty arrays are dropped).
+export function normalizeGroupRunReactions(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out = {};
+  for (const [emoji, ids] of Object.entries(raw)) {
+    if (!emoji || !Array.isArray(ids)) continue;
+    const list = [];
+    for (const id of ids) {
+      const sid = String(id || '');
+      if (sid && !list.includes(sid)) list.push(sid);
+    }
+    if (list.length) out[emoji] = list;
+  }
+  return out;
+}
+
+// Group Run comments: [{ id, member_id, author_name, text, created_at }]
+export function normalizeGroupRunComments(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((c) => c && typeof c === 'object' && c.id !== undefined && c.id !== null)
+    .map((c) => ({
+      id: String(c.id),
+      member_id: c.member_id ? String(c.member_id) : '',
+      author_name: c.author_name ? String(c.author_name) : '',
+      text: String(c.text || ''),
+      created_at: c.created_at ? String(c.created_at) : '',
+    }));
+}
+
+// Applies one reaction toggle to a reactions map and returns a fresh map.
+export function applyReactionToggle(raw, memberId, emoji, active) {
+  const reactions = normalizeGroupRunReactions(raw);
+  const list = Array.isArray(reactions[emoji]) ? [...reactions[emoji]] : [];
+  let next;
+  if (active) next = list.filter((id) => id !== memberId);
+  else next = list.includes(memberId) ? list : [...list, memberId];
+  if (next.length) reactions[emoji] = next;
+  else delete reactions[emoji];
+  return reactions;
+}
+
+function newCommentRow(comment) {
+  return {
+    id: uid(),
+    member_id: comment && comment.member_id ? String(comment.member_id) : '',
+    author_name: comment && comment.author_name ? String(comment.author_name) : '',
+    text: String((comment && comment.text) || '').trim().slice(0, 300),
+    created_at: new Date().toISOString(),
+  };
+}
+
 // ============================================================
 // DEMO MODE (localStorage)
 // ============================================================
@@ -487,6 +539,8 @@ const demoApi = {
       updated_at: now,
       created_by: run.created_by || '',
       ...sanitizeGroupRun(run),
+      reactions: {},
+      comments: [],
     };
     db.group_runs.push(row);
     demoSave();
@@ -507,6 +561,39 @@ const demoApi = {
     db.group_runs = (db.group_runs || []).filter((r) => r.id !== id);
     demoSave();
     return true;
+  },
+
+  // Group Run reactions & comments (stored on the group_runs row).
+  async toggleGroupRunReaction(runId, memberId, emoji, active) {
+    const db = demoDb();
+    const row = (db.group_runs || []).find((r) => r.id === runId);
+    if (!row) throw fail('not_found');
+    row.reactions = applyReactionToggle(row.reactions, memberId, emoji, active);
+    demoSave();
+    return row.reactions;
+  },
+
+  async addGroupRunComment(runId, comment) {
+    const db = demoDb();
+    const row = (db.group_runs || []).find((r) => r.id === runId);
+    if (!row) throw fail('not_found');
+    const entry = newCommentRow(comment);
+    if (!entry.text) throw fail('empty_comment');
+    const list = normalizeGroupRunComments(row.comments);
+    list.push(entry);
+    row.comments = list;
+    demoSave();
+    return list;
+  },
+
+  async deleteGroupRunComment(runId, commentId) {
+    const db = demoDb();
+    const row = (db.group_runs || []).find((r) => r.id === runId);
+    if (!row) throw fail('not_found');
+    const list = normalizeGroupRunComments(row.comments).filter((c) => c.id !== commentId);
+    row.comments = list;
+    demoSave();
+    return list;
   },
 
   // Coach-only delegation: let a member manage Group Runs too.
@@ -852,6 +939,52 @@ const supabaseApi = {
     const { error } = await sb().from('group_runs').delete().eq('id', id);
     if (error) throw error;
     return true;
+  },
+
+  // Group Run reactions & comments (jsonb columns on public.group_runs).
+  async toggleGroupRunReaction(runId, memberId, emoji, active) {
+    const { data, error } = await sb().from('group_runs').select('reactions').eq('id', runId).single();
+    if (error) throw error;
+    const reactions = applyReactionToggle(data && data.reactions, memberId, emoji, active);
+    const { data: updated, error: uerr } = await sb()
+      .from('group_runs')
+      .update({ reactions })
+      .eq('id', runId)
+      .select('reactions')
+      .single();
+    if (uerr) throw uerr;
+    return normalizeGroupRunReactions(updated && updated.reactions);
+  },
+
+  async addGroupRunComment(runId, comment) {
+    const entry = newCommentRow(comment);
+    if (!entry.text) throw fail('empty_comment');
+    const { data, error } = await sb().from('group_runs').select('comments').eq('id', runId).single();
+    if (error) throw error;
+    const list = normalizeGroupRunComments(data && data.comments);
+    list.push(entry);
+    const { data: updated, error: uerr } = await sb()
+      .from('group_runs')
+      .update({ comments: list })
+      .eq('id', runId)
+      .select('comments')
+      .single();
+    if (uerr) throw uerr;
+    return normalizeGroupRunComments(updated && updated.comments);
+  },
+
+  async deleteGroupRunComment(runId, commentId) {
+    const { data, error } = await sb().from('group_runs').select('comments').eq('id', runId).single();
+    if (error) throw error;
+    const list = normalizeGroupRunComments(data && data.comments).filter((c) => c.id !== commentId);
+    const { data: updated, error: uerr } = await sb()
+      .from('group_runs')
+      .update({ comments: list })
+      .eq('id', runId)
+      .select('comments')
+      .single();
+    if (uerr) throw uerr;
+    return normalizeGroupRunComments(updated && updated.comments);
   },
 
   // Coach-only delegation: allow a member to manage Group Runs too.

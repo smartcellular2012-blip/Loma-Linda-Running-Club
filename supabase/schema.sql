@@ -123,6 +123,7 @@ create table if not exists public.session_status (
 
 -- Group Runs (Team Ranking → 그룹런 / Group Runs tab). Photos are compressed
 -- JPEG data URLs kept inside jsonb (1–5 per run) so no extra Storage bucket is needed.
+-- reactions: { "👏": [member_id, ...] } · comments: [{ id, member_id, author_name, text, created_at }]
 create table if not exists public.group_runs (
   id           uuid primary key default gen_random_uuid(),
   run_date     date not null,
@@ -135,11 +136,16 @@ create table if not exists public.group_runs (
   photos       jsonb not null default '[]'::jsonb,
   attendee_ids text[] not null default '{}'::text[],
   guest_names  text[] not null default '{}'::text[],
+  reactions    jsonb not null default '{}'::jsonb,
+  comments     jsonb not null default '[]'::jsonb,
   created_by   text,
   created_at   timestamptz not null default now(),
   updated_at   timestamptz not null default now()
 );
 create index if not exists group_runs_date_idx on public.group_runs (run_date desc, created_at desc);
+-- v24: emoji reactions + comments live on the group run row itself.
+alter table public.group_runs add column if not exists reactions jsonb not null default '{}'::jsonb;
+alter table public.group_runs add column if not exists comments  jsonb not null default '[]'::jsonb;
 
 -- ------------------------------------------------------------
 -- 2. Row Level Security (lightweight club app — no Supabase Auth)

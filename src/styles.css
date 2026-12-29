@@ -5298,6 +5298,122 @@ button.podium-slot:active {
   border-top: 1px solid var(--border);
 }
 
+/* Group Run reactions + comments (v24) */
+.gr-social {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  margin-top: 2px;
+  border-top: 1px solid var(--border);
+}
+
+.gr-reactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+
+.react-btn.gr-react-btn {
+  padding: 5px 6px;
+  gap: 3px;
+  min-height: 30px;
+}
+
+.gr-react-btn .react-emoji {
+  font-size: 13.5px;
+  line-height: 1;
+}
+
+.gr-react-btn .react-count {
+  font-size: 11.5px;
+  line-height: 1;
+  min-width: 7px;
+  text-align: center;
+}
+
+.gr-comments-box {
+  gap: 8px;
+  padding: 10px 11px;
+  border-radius: 16px;
+}
+
+.gr-comments-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.gr-no-comments {
+  margin: 0;
+}
+
+.gr-comment-list {
+  gap: 8px;
+}
+
+.gr-comment-item .avatar-xs {
+  flex-shrink: 0;
+}
+
+.gr-comment-meta {
+  align-items: center;
+  min-width: 0;
+}
+
+.gr-comment-meta strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 62%;
+  font-size: 12.5px;
+}
+
+.gr-comment-meta span {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.comment-del {
+  margin-left: auto;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.comment-del:hover,
+.comment-del:active {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.comment-del:disabled {
+  opacity: 0.4;
+}
+
+.gr-comment-form .input {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.gr-comment-form .btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 /* Group Run form */
 .gr-form-row {
   display: grid;

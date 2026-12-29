@@ -21,6 +21,20 @@ const RUN_TYPES = [
   { value: 'Special', key: 'groupRuns.typeSpecial', slug: 'special' },
 ];
 
+// Quick-select club locations (exact spelling used on run cards).
+export const GROUP_RUN_LOCATIONS = [
+  'Leonard Bailey Park',
+  'Citrus Trails Community Park',
+  'Orange Blossom Trail',
+];
+
+// Returns the canonical preset for a value (case-insensitive exact match) or ''.
+export function matchPresetLocation(value) {
+  const v = String(value || '').trim().toLowerCase();
+  if (!v) return '';
+  return GROUP_RUN_LOCATIONS.find((loc) => loc.toLowerCase() === v) || '';
+}
+
 const RUNS_LS_KEY = 'llrc_group_runs_v1';
 const RSVP_LS_KEY = 'llrc_session_rsvps_v1';
 
@@ -480,6 +494,9 @@ export default function GroupRunsTab({ me, members = [], t, lang = 'en', now, ap
   const [ocrPercent, setOcrPercent] = useState(0);
   const [ocrMessage, setOcrMessage] = useState('');
   const [saving, setSaving] = useState(false);
+  const [locMenuOpen, setLocMenuOpen] = useState(false);
+  const [locCustomMode, setLocCustomMode] = useState(false);
+  const locInputRef = useRef(null);
   const formRef = useRef(null);
   useEffect(() => {
     formRef.current = form;
@@ -495,6 +512,8 @@ export default function GroupRunsTab({ me, members = [], t, lang = 'en', now, ap
     setFormError('');
     setOcrMessage('');
     setOcrPercent(0);
+    setLocMenuOpen(false);
+    setLocCustomMode(false);
     setForm({
       id: null,
       run_date: date,
@@ -515,6 +534,8 @@ export default function GroupRunsTab({ me, members = [], t, lang = 'en', now, ap
     setFormError('');
     setOcrMessage('');
     setOcrPercent(0);
+    setLocMenuOpen(false);
+    setLocCustomMode(Boolean(String(run.location || '').trim() && !matchPresetLocation(run.location)));
     setForm({
       id: run.id,
       run_date: run.run_date,
@@ -537,6 +558,28 @@ export default function GroupRunsTab({ me, members = [], t, lang = 'en', now, ap
     setFormError('');
     setOcrMessage('');
     setOcrPercent(0);
+    setLocMenuOpen(false);
+    setLocCustomMode(false);
+  };
+
+  // ---- Location quick-select (3 presets + custom "Other") ----
+  const selectPresetLocation = (loc) => {
+    setForm((p) => (p ? { ...p, location: loc } : p));
+    setLocCustomMode(false);
+    setLocMenuOpen(false);
+  };
+
+  const selectCustomLocation = () => {
+    setForm((p) => {
+      if (!p) return p;
+      // Switching from a preset to "Other" starts with an empty custom box.
+      return { ...p, location: matchPresetLocation(p.location) ? '' : p.location };
+    });
+    setLocCustomMode(true);
+    setLocMenuOpen(false);
+    window.setTimeout(() => {
+      if (locInputRef.current) locInputRef.current.focus();
+    }, 40);
   };
 
   const onFormDateChange = (value) => {
@@ -665,6 +708,12 @@ export default function GroupRunsTab({ me, members = [], t, lang = 'en', now, ap
       setOcrPercent(0);
     }
   };
+
+  // Location picker state: a preset match highlights that preset; any other
+  // non-empty value (OCR, edit, custom entry) uses "+ Other location".
+  const locValue = form ? String(form.location || '') : '';
+  const locPreset = matchPresetLocation(locValue);
+  const locIsCustom = locPreset ? false : locCustomMode || Boolean(locValue.trim());
 
   const previewDist = form ? Number(String(form.distance).replace(',', '.')) : NaN;
   const previewSec = form ? parseTimeInput(form.time) : null;
@@ -986,16 +1035,76 @@ export default function GroupRunsTab({ me, members = [], t, lang = 'en', now, ap
               {!ocrBusy && !ocrMessage ? <span className="gr-hint muted small">{t('groupRuns.ocrHint')}</span> : null}
             </div>
 
-            <label className="field">
+            <div className="field gr-loc-field">
               <span className="field-label">{t('groupRuns.location')}</span>
-              <input
-                className="input"
-                value={form.location}
-                onChange={(e) => setForm((p) => (p ? { ...p, location: e.target.value } : p))}
-                placeholder={t('groupRuns.locationPh')}
-                maxLength={100}
-              />
-            </label>
+              <div className={`gr-loc-picker ${locMenuOpen ? 'is-open' : ''}`}>
+                <button
+                  type="button"
+                  className="gr-loc-trigger"
+                  onClick={() => setLocMenuOpen((o) => !o)}
+                  aria-haspopup="listbox"
+                  aria-expanded={locMenuOpen}
+                >
+                  <span className="gr-loc-pin">
+                    <Icon name="pin" size={16} />
+                  </span>
+                  <span className={`gr-loc-value ${locValue.trim() ? '' : 'is-placeholder'}`}>
+                    {locValue.trim() ? locValue : t('groupRuns.locSelectPh')}
+                  </span>
+                  {locIsCustom && locValue.trim() ? (
+                    <span className="gr-loc-badge">{t('groupRuns.locCustomBadge')}</span>
+                  ) : null}
+                  <span className={`gr-loc-chevron ${locMenuOpen ? 'is-open' : ''}`}>
+                    <Icon name="chevronDown" size={16} />
+                  </span>
+                </button>
+                {locMenuOpen ? (
+                  <div className="gr-loc-menu" role="listbox" aria-label={t('groupRuns.location')}>
+                    {GROUP_RUN_LOCATIONS.map((loc) => {
+                      const active = locPreset === loc && !locIsCustom;
+                      return (
+                        <button
+                          key={loc}
+                          type="button"
+                          role="option"
+                          aria-selected={active}
+                          className={`gr-loc-option ${active ? 'is-active' : ''}`}
+                          onClick={() => selectPresetLocation(loc)}
+                        >
+                          <span className="gr-loc-option-mark">
+                            {active ? <Icon name="check" size={14} strokeWidth={2.6} /> : null}
+                          </span>
+                          <span className="gr-loc-option-text">{loc}</span>
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={locIsCustom}
+                      className={`gr-loc-option gr-loc-option-other ${locIsCustom ? 'is-active' : ''}`}
+                      onClick={selectCustomLocation}
+                    >
+                      <span className="gr-loc-option-mark">
+                        {locIsCustom ? <Icon name="check" size={14} strokeWidth={2.6} /> : null}
+                      </span>
+                      <span className="gr-loc-option-text">{t('groupRuns.locOther')}</span>
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+              {locIsCustom ? (
+                <input
+                  ref={locInputRef}
+                  className="input gr-loc-custom-input"
+                  value={form.location}
+                  onChange={(e) => setForm((p) => (p ? { ...p, location: e.target.value } : p))}
+                  placeholder={t('groupRuns.locCustomPh')}
+                  maxLength={100}
+                  aria-label={t('groupRuns.locCustomAria')}
+                />
+              ) : null}
+            </div>
 
             <label className="field">
               <span className="field-label">{t('groupRuns.notes')}</span>

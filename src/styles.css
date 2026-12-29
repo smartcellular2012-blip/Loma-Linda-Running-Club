@@ -5318,6 +5318,173 @@ button.podium-slot:active {
   font-size: 12.5px;
 }
 
+/* Group Run form — location quick-select (3 presets + other) */
+.gr-loc-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.gr-loc-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 13px;
+  border: 1px solid transparent;
+  border-radius: 15px;
+  background: var(--input-bg);
+  box-shadow: var(--inset-shadow);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+  transition: box-shadow 0.15s ease;
+}
+
+.gr-loc-trigger:focus-visible,
+.gr-loc-picker.is-open .gr-loc-trigger {
+  outline: none;
+  box-shadow: var(--inset-shadow), 0 0 0 2px var(--accent-soft);
+}
+
+.gr-loc-pin {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--accent);
+}
+
+.gr-loc-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gr-loc-value.is-placeholder {
+  color: var(--muted);
+  opacity: 0.8;
+  font-weight: 550;
+}
+
+.gr-loc-badge {
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 10.5px;
+  font-weight: 750;
+}
+
+[data-theme='dark'] .gr-loc-badge {
+  color: #ff9478;
+}
+
+.gr-loc-chevron {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--muted);
+  transition: transform 0.18s ease;
+}
+
+.gr-loc-chevron.is-open {
+  transform: rotate(180deg);
+}
+
+.gr-loc-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--card-shadow-sm);
+  animation: grLocIn 0.16s ease;
+}
+
+@keyframes grLocIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.gr-loc-option {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 10px;
+  border: none;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.gr-loc-option:hover,
+.gr-loc-option:active {
+  background: var(--surface-2);
+}
+
+.gr-loc-option-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  box-shadow: var(--inset-shadow);
+  color: #fff;
+}
+
+.gr-loc-option-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.gr-loc-option.is-active {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+[data-theme='dark'] .gr-loc-option.is-active {
+  color: #ff9478;
+}
+
+.gr-loc-option.is-active .gr-loc-option-mark {
+  background: var(--accent);
+  box-shadow: 0 3px 8px rgba(239, 91, 58, 0.35);
+}
+
+.gr-loc-option-other {
+  margin-top: 2px;
+  border-top: 1px dashed var(--border);
+  border-radius: 11px;
+}
+
+.gr-loc-custom-input {
+  animation: grLocIn 0.16s ease;
+}
+
 .gr-pace-preview {
   display: inline-flex;
   align-items: center;

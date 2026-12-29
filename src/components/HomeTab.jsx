@@ -6,6 +6,7 @@ import CharacterCustomizer from './CharacterCustomizer';
 import { AdsForPlacement } from './AdBanner';
 import {
   fmtDateFull,
+  fmtDateShort,
   fmtDateTimeShort,
   fmtDuration,
   fmtMiles,
@@ -44,7 +45,7 @@ function sortRuns(runs) {
 }
 
 function FeedItem({ run, runner, me, t, lang, reactions, comments, membersById, onReact, onComment, onOpenMember }) {
-  const [showComments, setShowComments] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [commentText, setCommentText] = useState('');
   const [posting, setPosting] = useState(false);
 
@@ -53,6 +54,7 @@ function FeedItem({ run, runner, me, t, lang, reactions, comments, membersById, 
   const isCoach = runner?.role === 'coach';
   const isMe = runner?.id === me.id;
   const lvl = getLevel(runner ? totalMilesOf(runner._runs || []) : 0);
+  const bodyId = `feed-body-${run.id}`;
 
   const submitComment = async () => {
     const text = commentText.trim();
@@ -67,144 +69,179 @@ function FeedItem({ run, runner, me, t, lang, reactions, comments, membersById, 
   };
 
   return (
-    <article className="card feed-item">
-      <div className="feed-head">
-        {runner?.id ? (
-          <button
-            type="button"
-            className="avatar-link"
-            onClick={() => onOpenMember?.(runner)}
-            aria-label={runner.name}
-          >
-            <Avatar avatar={runner} size="sm" alt={runner.name} />
-          </button>
-        ) : (
+    <article className={`card feed-item ${expanded ? 'is-open' : ''}`}>
+      <button
+        type="button"
+        className="feed-row"
+        onClick={() => setExpanded((v) => !v)}
+        aria-expanded={expanded}
+        aria-controls={bodyId}
+      >
+        <span className="feed-row-avatar" aria-hidden="true">
           <Avatar avatar={runner || {}} size="sm" alt={runner?.name || ''} />
-        )}
-        <div className="feed-head-main">
-          <div className="feed-name-row">
-            {runner?.id ? (
-              <button type="button" className="feed-name feed-name-link" onClick={() => onOpenMember?.(runner)}>
-                {runner.name}
-              </button>
-            ) : (
-              <span className="feed-name">{runner?.name || '—'}</span>
-            )}
-            {isMe ? <span className="badge badge-me">{t('common.me')}</span> : null}
-            {isCoach ? <span className="badge badge-coach">{t('common.coach')}</span> : null}
-            <span className="badge badge-level">{t('common.lv', { n: lvl.level })}</span>
-          </div>
-          <div className="feed-date">{fmtDateFull(run.run_date, lang)}</div>
-        </div>
-      </div>
-
-      <div className="feed-main">
-        <span className="feed-distance">{fmtMiles(run.distance_mi)} mi</span>
-        <span className="feed-dot">·</span>
-        <span className="feed-duration">{fmtDuration(run.duration_sec)}</span>
-        {run.note ? <span className="feed-note"> — {run.note}</span> : null}
-      </div>
-
-      {(run.tags || []).length ? (
-        <div className="tag-row">
-          {run.tags.map((tag) => (
-            <span key={tag} className="tag-pill">
-              #{tag}
-            </span>
-          ))}
-        </div>
-      ) : null}
-
-      <div className="pill-row">
-        {Number(run.duration_sec) > 0 ? (
-          <span className="metric-pill">
-            {t('home.pace')} <strong>{fmtPace(run.distance_mi, run.duration_sec)} /mi</strong>
+        </span>
+        <span className="feed-row-main">
+          <span className="feed-row-name">{runner?.name || '—'}</span>
+          <span className="feed-row-sub">
+            <span className="feed-row-date">{fmtDateShort(run.run_date, lang)}</span>
+            {runReactions.length || runComments.length ? (
+              <span className="feed-count-pill">
+                {runReactions.length ? <span>👏 {runReactions.length}</span> : null}
+                {runComments.length ? <span>💬 {runComments.length}</span> : null}
+              </span>
+            ) : null}
           </span>
-        ) : null}
-        {run.elevation_ft != null ? (
-          <span className="metric-pill">
-            {t('home.elevationPill')} <strong>{run.elevation_ft} ft</strong>
-          </span>
-        ) : null}
-        {run.calories != null ? (
-          <span className="metric-pill">
-            {t('home.caloriesPill')} <strong>{run.calories} Cal</strong>
-          </span>
-        ) : null}
-        {run.heart_rate != null ? (
-          <span className="metric-pill">
-            {t('home.heartRatePill')} <strong>{run.heart_rate} bpm</strong>
-          </span>
-        ) : null}
-      </div>
+        </span>
+        <span className="feed-row-stats">
+          <strong>{fmtMiles(run.distance_mi)} mi</strong>
+          <span className="feed-row-sep">·</span>
+          <span>{fmtPace(run.distance_mi, run.duration_sec)}/mi</span>
+        </span>
+        <span className="feed-row-cue" aria-hidden="true">
+          <Icon name="chevronDown" size={16} strokeWidth={2.4} />
+        </span>
+      </button>
 
-      <div className="feed-actions">
-        {EMOJIS.map((emoji) => {
-          const count = runReactions.filter((r) => r.emoji === emoji).length;
-          const mine = runReactions.some((r) => r.emoji === emoji && r.member_id === me.id);
-          return (
-            <button
-              key={emoji}
-              type="button"
-              className={`react-btn ${mine ? 'is-active' : ''}`}
-              onClick={() => onReact(run.id, emoji, mine)}
-              aria-pressed={mine}
-            >
-              <span className="react-emoji">{emoji}</span>
-              <span className="react-count">{count}</span>
-            </button>
-          );
-        })}
-        <button type="button" className="react-btn react-comments" onClick={() => setShowComments((v) => !v)} aria-expanded={showComments}>
-          <Icon name="message" size={15} />
-          <span>{t('home.commentsCount', { n: runComments.length })}</span>
-          <Icon name={showComments ? 'chevronUp' : 'chevronDown'} size={14} />
-        </button>
-      </div>
+      <div id={bodyId} className="feed-collapse">
+        <div className="feed-collapse-inner">
+          <div className="feed-body">
+            <div className="feed-head">
+              {runner?.id ? (
+                <button
+                  type="button"
+                  className="avatar-link"
+                  onClick={() => onOpenMember?.(runner)}
+                  aria-label={runner.name}
+                >
+                  <Avatar avatar={runner} size="sm" alt={runner.name} />
+                </button>
+              ) : (
+                <Avatar avatar={runner || {}} size="sm" alt={runner?.name || ''} />
+              )}
+              <div className="feed-head-main">
+                <div className="feed-name-row">
+                  {runner?.id ? (
+                    <button type="button" className="feed-name feed-name-link" onClick={() => onOpenMember?.(runner)}>
+                      {runner.name}
+                    </button>
+                  ) : (
+                    <span className="feed-name">{runner?.name || '—'}</span>
+                  )}
+                  {isMe ? <span className="badge badge-me">{t('common.me')}</span> : null}
+                  {isCoach ? <span className="badge badge-coach">{t('common.coach')}</span> : null}
+                  <span className="badge badge-level">{t('common.lv', { n: lvl.level })}</span>
+                </div>
+                <div className="feed-date">{fmtDateFull(run.run_date, lang)}</div>
+              </div>
+            </div>
 
-      {showComments ? (
-        <div className="comments-box">
-          {runComments.length ? (
-            <ul className="comment-list">
-              {runComments.map((c) => {
-                const author = membersById[c.member_id];
+            <div className="feed-main">
+              <span className="feed-distance">{fmtMiles(run.distance_mi)} mi</span>
+              <span className="feed-dot">·</span>
+              <span className="feed-duration">{fmtDuration(run.duration_sec)}</span>
+              {run.note ? <span className="feed-note"> — {run.note}</span> : null}
+            </div>
+
+            {(run.tags || []).length ? (
+              <div className="tag-row">
+                {run.tags.map((tag) => (
+                  <span key={tag} className="tag-pill">
+                    #{tag}
+                  </span>
+                ))}
+              </div>
+            ) : null}
+
+            <div className="pill-row">
+              {Number(run.duration_sec) > 0 ? (
+                <span className="metric-pill">
+                  {t('home.pace')} <strong>{fmtPace(run.distance_mi, run.duration_sec)} /mi</strong>
+                </span>
+              ) : null}
+              {run.elevation_ft != null ? (
+                <span className="metric-pill">
+                  {t('home.elevationPill')} <strong>{run.elevation_ft} ft</strong>
+                </span>
+              ) : null}
+              {run.calories != null ? (
+                <span className="metric-pill">
+                  {t('home.caloriesPill')} <strong>{run.calories} Cal</strong>
+                </span>
+              ) : null}
+              {run.heart_rate != null ? (
+                <span className="metric-pill">
+                  {t('home.heartRatePill')} <strong>{run.heart_rate} bpm</strong>
+                </span>
+              ) : null}
+            </div>
+
+            <div className="feed-actions">
+              {EMOJIS.map((emoji) => {
+                const count = runReactions.filter((r) => r.emoji === emoji).length;
+                const mine = runReactions.some((r) => r.emoji === emoji && r.member_id === me.id);
                 return (
-                  <li key={c.id} className="comment-item">
-                    <Avatar avatar={author || {}} size="xs" />
-                    <div className="comment-main">
-                      <div className="comment-meta">
-                        <strong>{author?.name || '—'}</strong>
-                        <span>{fmtDateTimeShort(c.created_at, lang)}</span>
-                      </div>
-                      <div className="comment-text">{c.text}</div>
-                    </div>
-                  </li>
+                  <button
+                    key={emoji}
+                    type="button"
+                    className={`react-btn ${mine ? 'is-active' : ''}`}
+                    onClick={() => onReact(run.id, emoji, mine)}
+                    aria-pressed={mine}
+                  >
+                    <span className="react-emoji">{emoji}</span>
+                    <span className="react-count">{count}</span>
+                  </button>
                 );
               })}
-            </ul>
-          ) : (
-            <p className="muted small">{t('home.noComments')}</p>
-          )}
-          <div className="comment-form">
-            <input
-              className="input input-sm"
-              value={commentText}
-              onChange={(e) => setCommentText(e.target.value)}
-              placeholder={t('home.commentPh')}
-              maxLength={300}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  submitComment();
-                }
-              }}
-            />
-            <button type="button" className="btn btn-primary btn-mini" onClick={submitComment} disabled={posting || !commentText.trim()}>
-              {t('common.post')}
-            </button>
+              <span className="feed-comments-label">
+                <Icon name="message" size={14} />
+                <span>{t('home.commentsCount', { n: runComments.length })}</span>
+              </span>
+            </div>
+
+            <div className="comments-box">
+              {runComments.length ? (
+                <ul className="comment-list">
+                  {runComments.map((c) => {
+                    const author = membersById[c.member_id];
+                    return (
+                      <li key={c.id} className="comment-item">
+                        <Avatar avatar={author || {}} size="xs" />
+                        <div className="comment-main">
+                          <div className="comment-meta">
+                            <strong>{author?.name || '—'}</strong>
+                            <span>{fmtDateTimeShort(c.created_at, lang)}</span>
+                          </div>
+                          <div className="comment-text">{c.text}</div>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="muted small">{t('home.noComments')}</p>
+              )}
+              <div className="comment-form">
+                <input
+                  className="input input-sm"
+                  value={commentText}
+                  onChange={(e) => setCommentText(e.target.value)}
+                  placeholder={t('home.commentPh')}
+                  maxLength={300}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      submitComment();
+                    }
+                  }}
+                />
+                <button type="button" className="btn btn-primary btn-mini" onClick={submitComment} disabled={posting || !commentText.trim()}>
+                  {t('common.post')}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
-      ) : null}
+      </div>
     </article>
   );
 }
@@ -345,7 +382,7 @@ export default function HomeTab({
     }
   };
 
-  // ---- log a workout ----
+  // ---- log a run ----
   const [logOpen, setLogOpen] = useState(false);
   const [logMode, setLogMode] = useState('manual');
   const [distance, setDistance] = useState('');
@@ -502,6 +539,7 @@ export default function HomeTab({
   };
 
   // ---- feed ----
+  const [visibleCount, setVisibleCount] = useState(10);
   const feedRuns = useMemo(() => sortRuns(data.runs), [data.runs]);
   const runnersWithRuns = useMemo(() => {
     const counts = {};
@@ -533,7 +571,9 @@ export default function HomeTab({
   };
 
   const feedItems = [];
-  feedRuns.forEach((run, idx) => {
+  const visibleRuns = feedRuns.slice(0, visibleCount);
+  const remainingRuns = Math.max(0, feedRuns.length - visibleCount);
+  visibleRuns.forEach((run, idx) => {
     const runner = runnersWithRuns[run.member_id] || membersById[run.member_id] || {};
     feedItems.push(
       <FeedItem
@@ -756,7 +796,7 @@ export default function HomeTab({
         </button>
       </section>
 
-      {/* ---------- Log a workout (collapses on tap) ---------- */}
+      {/* ---------- Log a Run (collapses on tap) ---------- */}
       <section className={`card log-card ${logOpen ? 'is-open' : ''}`}>
         <h2 className="log-heading">
           <button
@@ -988,6 +1028,15 @@ export default function HomeTab({
       <section className="feed-section">
         <h2 className="section-title feed-title">{t('home.clubFeed')}</h2>
         {feedItems.length ? feedItems : <div className="card empty-card">{t('home.noRuns')}</div>}
+        {remainingRuns > 0 ? (
+          <button
+            type="button"
+            className="btn btn-ghost btn-block feed-more-btn"
+            onClick={() => setVisibleCount((v) => v + 10)}
+          >
+            {t('home.showMore', { remaining: remainingRuns })}
+          </button>
+        ) : null}
       </section>
 
       {/* ---------- Modals ---------- */}

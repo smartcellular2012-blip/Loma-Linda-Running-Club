@@ -5,7 +5,6 @@ import { ConfirmModal, Modal, Segmented } from './ui';
 import CharacterCustomizer from './CharacterCustomizer';
 import { AdsForPlacement } from './AdBanner';
 import {
-  fmtDateFull,
   fmtDateShort,
   fmtDateTimeShort,
   fmtDuration,
@@ -44,7 +43,7 @@ function sortRuns(runs) {
   });
 }
 
-function FeedItem({ run, runner, me, t, lang, reactions, comments, membersById, onReact, onComment, onOpenMember }) {
+function FeedItem({ run, runner, me, t, lang, reactions, comments, membersById, onReact, onComment }) {
   const [expanded, setExpanded] = useState(false);
   const [commentText, setCommentText] = useState('');
   const [posting, setPosting] = useState(false);
@@ -105,34 +104,10 @@ function FeedItem({ run, runner, me, t, lang, reactions, comments, membersById, 
       <div id={bodyId} className="feed-collapse">
         <div className="feed-collapse-inner">
           <div className="feed-body">
-            <div className="feed-head">
-              {runner?.id ? (
-                <button
-                  type="button"
-                  className="avatar-link"
-                  onClick={() => onOpenMember?.(runner)}
-                  aria-label={runner.name}
-                >
-                  <Avatar avatar={runner} size="sm" alt={runner.name} />
-                </button>
-              ) : (
-                <Avatar avatar={runner || {}} size="sm" alt={runner?.name || ''} />
-              )}
-              <div className="feed-head-main">
-                <div className="feed-name-row">
-                  {runner?.id ? (
-                    <button type="button" className="feed-name feed-name-link" onClick={() => onOpenMember?.(runner)}>
-                      {runner.name}
-                    </button>
-                  ) : (
-                    <span className="feed-name">{runner?.name || '—'}</span>
-                  )}
-                  {isMe ? <span className="badge badge-me">{t('common.me')}</span> : null}
-                  {isCoach ? <span className="badge badge-coach">{t('common.coach')}</span> : null}
-                  <span className="badge badge-level">{t('common.lv', { n: lvl.level })}</span>
-                </div>
-                <div className="feed-date">{fmtDateFull(run.run_date, lang)}</div>
-              </div>
+            <div className="feed-badges">
+              {isMe ? <span className="badge badge-me">{t('common.me')}</span> : null}
+              {isCoach ? <span className="badge badge-coach">{t('common.coach')}</span> : null}
+              <span className="badge badge-level">{t('common.lv', { n: lvl.level })}</span>
             </div>
 
             <div className="feed-main">
@@ -588,7 +563,6 @@ export default function HomeTab({
         membersById={membersById}
         onReact={onReact}
         onComment={onComment}
-        onOpenMember={onOpenMember}
       />
     );
     if (idx === 1) {

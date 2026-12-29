@@ -1640,35 +1640,11 @@ code {
   border-radius: 16px;
 }
 
-.feed-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.feed-head-main {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-}
-
-.feed-name-row {
+.feed-badges {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 5px;
-}
-
-.feed-name {
-  font-weight: 750;
-  font-size: 15px;
-}
-
-.feed-date {
-  font-size: 12px;
-  color: var(--muted);
-  font-weight: 500;
 }
 
 .feed-main {
@@ -1803,6 +1779,16 @@ code {
   display: flex;
   gap: 8px;
   align-items: center;
+}
+
+.comment-form .input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.comment-form .btn {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 /* ---------------- Ads / sponsor banners ---------------- */
@@ -3458,27 +3444,12 @@ code {
 button.rank-row:focus-visible,
 button.podium-slot:focus-visible,
 button.member-card:focus-visible,
-.feed-name-link:focus-visible,
 .admin-member-clickable:focus-visible,
 .mstat-back-btn:focus-visible,
 .mstat-link-btn:focus-visible,
 .mstat-run-row:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-}
-
-.feed-name-link {
-  border: none;
-  background: none;
-  padding: 0;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-  text-align: left;
-}
-
-.feed-name-link:hover {
-  color: var(--accent-strong);
 }
 
 .live-avatar-btn {

@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import Avatar from './Avatar';
+import GroupRunsTab from './GroupRunsTab';
 import { Segmented } from './ui';
 import { fmtDateFull, fmtMiles, getLevel, memberPeriodStats, totalMilesOf } from '../lib/logic';
 
@@ -11,7 +12,7 @@ const PERIOD_KEYS = [
   { value: 'year', key: 'ranking.periodYear' },
 ];
 
-export default function RankingTab({ data, t, lang, now, onOpenMember }) {
+export default function RankingTab({ data, me, t, lang, now, api, showToast, onOpenMember }) {
   const [view, setView] = useState('ranking');
   const [period, setPeriod] = useState('week');
 
@@ -56,6 +57,7 @@ export default function RankingTab({ data, t, lang, now, onOpenMember }) {
         options={[
           { value: 'ranking', label: t('ranking.teamRanking') },
           { value: 'members', label: t('ranking.members') },
+          { value: 'groupRuns', label: t('groupRuns.tab') },
         ]}
         value={view}
         onChange={setView}
@@ -163,7 +165,7 @@ export default function RankingTab({ data, t, lang, now, onOpenMember }) {
             ) : null}
           </section>
         </>
-      ) : (
+      ) : view === 'members' ? (
         <>
           <div className="muted small members-count">{t('ranking.membersCount', { n: data.members.length })}</div>
           <div className="members-grid">
@@ -192,6 +194,16 @@ export default function RankingTab({ data, t, lang, now, onOpenMember }) {
             })}
           </div>
         </>
+      ) : (
+        <GroupRunsTab
+          me={me}
+          members={data.members}
+          t={t}
+          lang={lang}
+          now={now}
+          api={api}
+          showToast={showToast}
+        />
       )}
     </div>
   );

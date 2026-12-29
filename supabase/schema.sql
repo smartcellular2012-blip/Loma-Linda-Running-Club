@@ -24,9 +24,12 @@ create table if not exists public.members (
   bg_color      text not null default '#ffffff',
   is_live       boolean not null default false,
   live_since    timestamptz,
+  is_group_run_admin boolean not null default false,
   created_at    timestamptz not null default now()
 );
 create unique index if not exists members_name_lower_idx on public.members (lower(name));
+-- v21: Coach can delegate Group Runs management to any member.
+alter table public.members add column if not exists is_group_run_admin boolean not null default false;
 
 create table if not exists public.runs (
   id            uuid primary key default gen_random_uuid(),
@@ -118,6 +121,26 @@ create table if not exists public.session_status (
   updated_at  timestamptz not null default now()
 );
 
+-- Group Runs (Team Ranking → 그룹런 / Group Runs tab). Photos are compressed
+-- JPEG data URLs kept inside jsonb (1–5 per run) so no extra Storage bucket is needed.
+create table if not exists public.group_runs (
+  id           uuid primary key default gen_random_uuid(),
+  run_date     date not null,
+  run_type     text not null default 'Regular Run',
+  title        text,
+  distance_mi  numeric(6, 2),
+  duration_sec integer,
+  location     text,
+  notes        text,
+  photos       jsonb not null default '[]'::jsonb,
+  attendee_ids text[] not null default '{}'::text[],
+  guest_names  text[] not null default '{}'::text[],
+  created_by   text,
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now()
+);
+create index if not exists group_runs_date_idx on public.group_runs (run_date desc, created_at desc);
+
 -- ------------------------------------------------------------
 -- 2. Row Level Security (lightweight club app — no Supabase Auth)
 --    The site is shared inside the club; members sign in with
@@ -132,6 +155,7 @@ alter table public.ads           enable row level security;
 alter table public.program_notes enable row level security;
 alter table public.session_rsvps  enable row level security;
 alter table public.session_status enable row level security;
+alter table public.group_runs        enable row level security;
 
 drop policy if exists "llrc members read"   on public.members;
 drop policy if exists "llrc members update" on public.members;
@@ -164,11 +188,14 @@ create policy "llrc session rsvps all" on public.session_rsvps for all using (tr
 drop policy if exists "llrc session status all" on public.session_status;
 create policy "llrc session status all" on public.session_status for all using (true) with check (true);
 
+drop policy if exists "llrc group runs all" on public.group_runs;
+create policy "llrc group runs all" on public.group_runs for all using (true) with check (true);
+
 -- Table privileges: members.password_hash must never be readable by the browser.
 revoke all on public.members from anon, authenticated;
-grant select (id, name, role, gender, variant, hair, top_color, pants_color, bg_color, is_live, live_since, created_at)
+grant select (id, name, role, gender, variant, hair, top_color, pants_color, bg_color, is_live, live_since, is_group_run_admin, created_at)
   on public.members to anon, authenticated;
-grant update (name, role, gender, variant, hair, top_color, pants_color, bg_color, is_live, live_since)
+grant update (name, role, gender, variant, hair, top_color, pants_color, bg_color, is_live, live_since, is_group_run_admin)
   on public.members to anon, authenticated;
 grant delete on public.members to anon, authenticated;
 
@@ -180,6 +207,7 @@ grant select, insert, update, delete on public.ads           to anon, authentica
 grant select, insert, update, delete on public.program_notes to anon, authenticated;
 grant select, insert, delete         on public.session_rsvps  to anon, authenticated;
 grant select, insert, update, delete on public.session_status to anon, authenticated;
+grant select, insert, update, delete on public.group_runs    to anon, authenticated;
 
 -- ------------------------------------------------------------
 -- 3. Safe member JSON (never exposes password_hash)
@@ -193,7 +221,8 @@ as $$
     'id', m.id, 'name', m.name, 'role', m.role, 'gender', m.gender,
     'variant', m.variant, 'hair', m.hair, 'top_color', m.top_color,
     'pants_color', m.pants_color, 'bg_color', m.bg_color,
-    'is_live', m.is_live, 'live_since', m.live_since, 'created_at', m.created_at
+    'is_live', m.is_live, 'live_since', m.live_since,
+    'is_group_run_admin', m.is_group_run_admin, 'created_at', m.created_at
   );
 $$;
 

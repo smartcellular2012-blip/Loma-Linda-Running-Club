@@ -27,6 +27,7 @@ export default function AdminPanel({ data, me, t, lang, api, reload, showToast, 
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [roleBusyId, setRoleBusyId] = useState(null);
+  const [groupRunBusyId, setGroupRunBusyId] = useState(null);
   // Member cards start collapsed (name only); tapping a row toggles its details & actions.
   const [expandedMembers, setExpandedMembers] = useState(() => new Set());
   const toggleMemberExpanded = (id) => {
@@ -111,6 +112,26 @@ export default function AdminPanel({ data, me, t, lang, api, reload, showToast, 
   const openReset = (m) => {
     setResetTarget(m);
     setResetPw(randomPassword());
+  };
+
+  // Delegate Group Runs upload/edit/delete to a member (v21).
+  const toggleGroupRunAdmin = async (m) => {
+    setGroupRunBusyId(m.id);
+    try {
+      const next = !m.is_group_run_admin;
+      const saved = await api.setGroupRunAdmin(me.id, m.id, next);
+      if (!saved) {
+        showToast(t('common.error'));
+      } else {
+        await reload();
+        showToast(next ? t('admin.groupRunAdminChanged', { name: m.name }) : t('admin.groupRunAdminRemoved', { name: m.name }));
+      }
+    } catch (e) {
+      console.error(e);
+      showToast(t('common.error'));
+    } finally {
+      setGroupRunBusyId(null);
+    }
   };
 
   const submitReset = async () => {
@@ -342,6 +363,9 @@ export default function AdminPanel({ data, me, t, lang, api, reload, showToast, 
                   {m.role === 'coach' ? (
                     <span className="badge badge-coach admin-member-badge">{t('admin.roleCoach')}</span>
                   ) : null}
+                  {m.is_group_run_admin ? (
+                    <span className="badge badge-group-admin admin-member-badge">{t('admin.groupRunAdmin')}</span>
+                  ) : null}
                   <span className="admin-member-cue" aria-hidden="true">
                     <Icon name="chevronDown" size={16} strokeWidth={2.4} />
                   </span>
@@ -356,6 +380,9 @@ export default function AdminPanel({ data, me, t, lang, api, reload, showToast, 
                             <span className={`badge ${m.role === 'coach' ? 'badge-coach' : 'badge-soft'}`}>
                               {m.role === 'coach' ? t('admin.roleCoach') : t('admin.roleMember')}
                             </span>
+                            {m.is_group_run_admin ? (
+                              <span className="badge badge-group-admin">{t('admin.groupRunAdmin')}</span>
+                            ) : null}
                           </div>
                           <div className="muted small">
                             {t('common.lv', { n: lvl.level })} · {t('ranking.lifetime', { mi: fmtMiles(totalMilesOf(mine)) })} · {t('ranking.runsCount', { n: mine.length })} · {t('ranking.joined', { date: fmtDateFull(m.created_at, lang) })}
@@ -374,6 +401,15 @@ export default function AdminPanel({ data, me, t, lang, api, reload, showToast, 
                           title={isSelf ? t('admin.cannotChangeSelf') : undefined}
                         >
                           {m.role === 'coach' ? t('admin.makeMember') : t('admin.makeAdmin')}
+                        </button>
+                        <button
+                          type="button"
+                          className={`btn btn-mini ${m.is_group_run_admin ? 'btn-accent-soft' : 'btn-ghost'}`}
+                          onClick={() => toggleGroupRunAdmin(m)}
+                          disabled={groupRunBusyId === m.id}
+                          aria-pressed={Boolean(m.is_group_run_admin)}
+                        >
+                          {m.is_group_run_admin ? t('admin.removeGroupRunAdmin') : t('admin.makeGroupRunAdmin')}
                         </button>
                         <button
                           type="button"

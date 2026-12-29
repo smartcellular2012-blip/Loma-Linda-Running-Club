@@ -316,7 +316,7 @@ export default function App() {
                 />
               ) : null}
 
-              {tab === 'ranking' ? <RankingTab data={data} me={member} t={t} lang={lang} now={now} onOpenMember={openMemberStat} /> : null}
+              {tab === 'ranking' ? <RankingTab data={data} me={member} t={t} lang={lang} now={now} api={api} showToast={showToast} onOpenMember={openMemberStat} /> : null}
 
               {tab === 'challenge' ? <ChallengeTab data={data} me={member} t={t} lang={lang} /> : null}
 

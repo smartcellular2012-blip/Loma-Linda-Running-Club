@@ -29,7 +29,7 @@ function sb() {
   return sbClient;
 }
 
-const MEMBER_COLS = 'id,name,role,gender,variant,hair,top_color,pants_color,bg_color,is_live,live_since,created_at';
+const MEMBER_COLS = 'id,name,role,gender,variant,hair,top_color,pants_color,bg_color,is_live,live_since,is_group_run_admin,created_at';
 const DEMO_KEY = 'llrc_demo_db_v1';
 
 function uid() {
@@ -68,6 +68,30 @@ function mapRpcError(err) {
   return e;
 }
 
+// Normalizes a Group Run row before it is written (demo or Supabase).
+function sanitizeGroupRun(run) {
+  const src = run || {};
+  const num = (v) => {
+    if (v === null || v === undefined || v === '') return null;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  };
+  return {
+    run_date: String(src.run_date || ''),
+    run_type: String(src.run_type || 'Regular Run'),
+    title: src.title ? String(src.title).trim() : null,
+    distance_mi: num(src.distance_mi),
+    duration_sec: num(src.duration_sec) != null ? Math.round(num(src.duration_sec)) : null,
+    location: src.location ? String(src.location).trim() : null,
+    notes: src.notes ? String(src.notes).trim() : null,
+    photos: Array.isArray(src.photos) ? src.photos.filter(Boolean).slice(0, 5).map(String) : [],
+    attendee_ids: Array.isArray(src.attendee_ids) ? src.attendee_ids.filter(Boolean).map(String) : [],
+    guest_names: Array.isArray(src.guest_names)
+      ? src.guest_names.map((s) => String(s || '').trim()).filter(Boolean)
+      : [],
+  };
+}
+
 // ============================================================
 // DEMO MODE (localStorage)
 // ============================================================
@@ -78,25 +102,25 @@ function demoSeedData() {
         id: 'm-tom', name: 'Tom Hong', password: '1234', role: 'coach',
         gender: 'male', variant: 1, hair: 'side-pompadour',
         top_color: '#1c1c1e', pants_color: '#1c1c1e', bg_color: '#e5e7eb',
-        is_live: false, live_since: null, created_at: '2026-12-01T16:00:00.000Z',
+        is_live: false, live_since: null, is_group_run_admin: false, created_at: '2026-12-01T16:00:00.000Z',
       },
       {
         id: 'm-gina', name: 'Gina Kim', password: '1234', role: 'member',
         gender: 'female', variant: 3, hair: 'low-ponytail',
         top_color: '#ff9d85', pants_color: '#1c1c1e', bg_color: '#fde2e4',
-        is_live: false, live_since: null, created_at: '2026-12-01T16:05:00.000Z',
+        is_live: false, live_since: null, is_group_run_admin: false, created_at: '2026-12-01T16:05:00.000Z',
       },
       {
         id: 'm-ahram', name: 'Ahram Cho', password: '1234', role: 'member',
         gender: 'male', variant: 1, hair: 'side-pompadour',
         top_color: '#1e3a5f', pants_color: '#1c1c1e', bg_color: '#d6ecff',
-        is_live: false, live_since: null, created_at: '2026-12-01T16:10:00.000Z',
+        is_live: false, live_since: null, is_group_run_admin: false, created_at: '2026-12-01T16:10:00.000Z',
       },
       {
         id: 'm-deborah', name: 'Deborah Kim', password: '1234', role: 'member',
         gender: 'female', variant: 3, hair: 'low-ponytail',
         top_color: '#9dc9a1', pants_color: '#1c1c1e', bg_color: '#e4d6ff',
-        is_live: false, live_since: null, created_at: '2026-12-01T16:15:00.000Z',
+        is_live: false, live_since: null, is_group_run_admin: false, created_at: '2026-12-01T16:15:00.000Z',
       },
     ],
     runs: [
@@ -134,6 +158,7 @@ function demoSeedData() {
     program_notes: [],
     session_rsvps: [],
     session_status: [],
+    group_runs: [],
   };
 }
 
@@ -154,6 +179,7 @@ function demoDb() {
         if (!Array.isArray(demoCache.program_notes)) demoCache.program_notes = [];
         if (!Array.isArray(demoCache.session_rsvps)) demoCache.session_rsvps = [];
         if (!Array.isArray(demoCache.session_status)) demoCache.session_status = [];
+        if (!Array.isArray(demoCache.group_runs)) demoCache.group_runs = [];
         return demoCache;
       }
     }
@@ -218,6 +244,7 @@ const demoApi = {
       bg_color: avatar?.bg_color || '#ffffff',
       is_live: false,
       live_since: null,
+      is_group_run_admin: false,
       created_at: new Date().toISOString(),
     };
     db.members.push(member);
@@ -439,6 +466,59 @@ const demoApi = {
     db.session_status = db.session_status.filter((r) => r.session_key !== sessionKey);
     demoSave();
     return true;
+  },
+
+  // Group Runs (Team Ranking → 그룹런 tab)
+  async getGroupRuns() {
+    const db = demoDb();
+    return [...(db.group_runs || [])].sort((a, b) => {
+      if (a.run_date !== b.run_date) return a.run_date < b.run_date ? 1 : -1;
+      return String(b.created_at || '').localeCompare(String(a.created_at || ''));
+    });
+  },
+
+  async addGroupRun(run) {
+    const db = demoDb();
+    if (!Array.isArray(db.group_runs)) db.group_runs = [];
+    const now = new Date().toISOString();
+    const row = {
+      id: uid(),
+      created_at: now,
+      updated_at: now,
+      created_by: run.created_by || '',
+      ...sanitizeGroupRun(run),
+    };
+    db.group_runs.push(row);
+    demoSave();
+    return row;
+  },
+
+  async updateGroupRun(id, patch) {
+    const db = demoDb();
+    const row = (db.group_runs || []).find((r) => r.id === id);
+    if (!row) throw fail('not_found');
+    Object.assign(row, sanitizeGroupRun({ ...row, ...patch }), { updated_at: new Date().toISOString() });
+    demoSave();
+    return row;
+  },
+
+  async deleteGroupRun(id) {
+    const db = demoDb();
+    db.group_runs = (db.group_runs || []).filter((r) => r.id !== id);
+    demoSave();
+    return true;
+  },
+
+  // Coach-only delegation: let a member manage Group Runs too.
+  async setGroupRunAdmin(actorId, memberId, flag) {
+    const db = demoDb();
+    const actor = db.members.find((x) => x.id === actorId);
+    if (!actor || actor.role !== 'coach') return false;
+    const m = db.members.find((x) => x.id === memberId);
+    if (!m) return false;
+    m.is_group_run_admin = Boolean(flag);
+    demoSave();
+    return publicMember(m);
   },
 
   async changePassword(memberId, current, next) {
@@ -736,6 +816,54 @@ const supabaseApi = {
     const { error } = await sb().from('session_status').delete().eq('session_key', sessionKey);
     if (error) throw error;
     return true;
+  },
+
+  // Group Runs (table: public.group_runs)
+  async getGroupRuns() {
+    const { data, error } = await sb()
+      .from('group_runs')
+      .select('*')
+      .order('run_date', { ascending: false })
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+    return data || [];
+  },
+
+  async addGroupRun(run) {
+    const row = {
+      ...sanitizeGroupRun(run),
+      created_by: run.created_by || '',
+      updated_at: new Date().toISOString(),
+    };
+    const { data, error } = await sb().from('group_runs').insert(row).select().single();
+    if (error) throw error;
+    return data;
+  },
+
+  async updateGroupRun(id, patch) {
+    const row = sanitizeGroupRun(patch);
+    row.updated_at = new Date().toISOString();
+    const { data, error } = await sb().from('group_runs').update(row).eq('id', id).select().single();
+    if (error) throw error;
+    return data;
+  },
+
+  async deleteGroupRun(id) {
+    const { error } = await sb().from('group_runs').delete().eq('id', id);
+    if (error) throw error;
+    return true;
+  },
+
+  // Coach-only delegation: allow a member to manage Group Runs too.
+  async setGroupRunAdmin(actorId, memberId, flag) {
+    const { data, error } = await sb()
+      .from('members')
+      .update({ is_group_run_admin: Boolean(flag) })
+      .eq('id', memberId)
+      .select(MEMBER_COLS)
+      .single();
+    if (error) throw error;
+    return data;
   },
 
   async changePassword(memberId, current, next) {

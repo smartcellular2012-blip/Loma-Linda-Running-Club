@@ -27,6 +27,16 @@ export default function AdminPanel({ data, me, t, lang, api, reload, showToast, 
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [roleBusyId, setRoleBusyId] = useState(null);
+  // Member cards start collapsed (name only); tapping a row toggles its details & actions.
+  const [expandedMembers, setExpandedMembers] = useState(() => new Set());
+  const toggleMemberExpanded = (id) => {
+    setExpandedMembers((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   const runsByMember = useMemo(() => {
     const map = {};
@@ -314,57 +324,68 @@ export default function AdminPanel({ data, me, t, lang, api, reload, showToast, 
             const mine = runsByMember[m.id] || [];
             const lvl = getLevel(totalMilesOf(mine));
             const isSelf = m.id === me.id;
+            const isExpanded = expandedMembers.has(m.id);
+            const bodyId = `admin-member-body-${m.id}`;
             return (
               <div
                 key={m.id}
-                className="card admin-member-row admin-member-clickable"
-                role="button"
-                tabIndex={0}
-                onClick={() => onOpenMember?.(m)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    onOpenMember?.(m);
-                  }
-                }}
+                className={`card admin-member-row admin-member-clickable ${isExpanded ? 'is-open' : ''}`}
               >
-                <Avatar avatar={m} size="sm" alt={m.name} />
-                <div className="admin-member-main">
-                  <div className="admin-member-name-row">
-                    <span className="admin-member-name">{m.name}</span>
-                    <span className={`badge ${m.role === 'coach' ? 'badge-coach' : 'badge-soft'}`}>
-                      {m.role === 'coach' ? t('admin.roleCoach') : t('admin.roleMember')}
-                    </span>
-                  </div>
-                  <div className="muted small">
-                    {t('common.lv', { n: lvl.level })} · {t('ranking.lifetime', { mi: fmtMiles(totalMilesOf(mine)) })} · {t('ranking.runsCount', { n: mine.length })} · {t('ranking.joined', { date: fmtDateFull(m.created_at, lang) })}
-                  </div>
-                </div>
-                <div
-                  className="admin-member-actions"
-                  onClick={(e) => e.stopPropagation()}
-                  onKeyDown={(e) => e.stopPropagation()}
+                <button
+                  type="button"
+                  className="admin-member-toggle"
+                  onClick={() => toggleMemberExpanded(m.id)}
+                  aria-expanded={isExpanded}
+                  aria-controls={bodyId}
                 >
-                  <button type="button" className="btn btn-mini btn-ghost" onClick={() => openReset(m)}>
-                    <Icon name="lock" size={13} /> {t('admin.resetPassword')}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-mini btn-ghost"
-                    onClick={() => toggleRole(m)}
-                    disabled={roleBusyId === m.id || isSelf}
-                    title={isSelf ? t('admin.cannotChangeSelf') : undefined}
-                  >
-                    {m.role === 'coach' ? t('admin.makeMember') : t('admin.makeAdmin')}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-mini btn-danger-soft"
-                    onClick={() => setDeleteTarget(m)}
-                    disabled={isSelf || m.role === 'coach'}
-                  >
-                    <Icon name="trash" size={13} /> {t('admin.deleteMember')}
-                  </button>
+                  <span className="admin-member-name">{m.name}</span>
+                  {m.role === 'coach' ? (
+                    <span className="badge badge-coach admin-member-badge">{t('admin.roleCoach')}</span>
+                  ) : null}
+                  <span className="admin-member-cue" aria-hidden="true">
+                    <Icon name="chevronDown" size={16} strokeWidth={2.4} />
+                  </span>
+                </button>
+                <div id={bodyId} className="feed-collapse admin-member-collapse">
+                  <div className="feed-collapse-inner">
+                    <div className="admin-member-body">
+                      <div className="admin-member-detail">
+                        <Avatar avatar={m} size="sm" alt={m.name} />
+                        <div className="admin-member-main">
+                          <div className="admin-member-name-row">
+                            <span className={`badge ${m.role === 'coach' ? 'badge-coach' : 'badge-soft'}`}>
+                              {m.role === 'coach' ? t('admin.roleCoach') : t('admin.roleMember')}
+                            </span>
+                          </div>
+                          <div className="muted small">
+                            {t('common.lv', { n: lvl.level })} · {t('ranking.lifetime', { mi: fmtMiles(totalMilesOf(mine)) })} · {t('ranking.runsCount', { n: mine.length })} · {t('ranking.joined', { date: fmtDateFull(m.created_at, lang) })}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="admin-member-actions">
+                        <button type="button" className="btn btn-mini btn-ghost" onClick={() => openReset(m)}>
+                          <Icon name="lock" size={13} /> {t('admin.resetPassword')}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-mini btn-ghost"
+                          onClick={() => toggleRole(m)}
+                          disabled={roleBusyId === m.id || isSelf}
+                          title={isSelf ? t('admin.cannotChangeSelf') : undefined}
+                        >
+                          {m.role === 'coach' ? t('admin.makeMember') : t('admin.makeAdmin')}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-mini btn-danger-soft"
+                          onClick={() => setDeleteTarget(m)}
+                          disabled={isSelf || m.role === 'coach'}
+                        >
+                          <Icon name="trash" size={13} /> {t('admin.deleteMember')}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
             );

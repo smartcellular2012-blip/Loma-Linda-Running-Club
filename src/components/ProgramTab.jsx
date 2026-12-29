@@ -137,7 +137,7 @@ function writeLocalValue(key, value) {
 }
 
 export default function ProgramTab({ t, lang = 'en', now, ads, me, api, showToast, members = [] }) {
-  const [open, setOpen] = useState('regular');
+  const [open, setOpen] = useState(null);
   const isCoach = Boolean(me && me.role === 'coach');
   const days = raceDaysLeft(now);
   const progress = days <= 0 ? 100 : Math.max(4, Math.min(100, Math.round(((140 - days) / 140) * 100)));

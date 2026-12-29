@@ -37,7 +37,9 @@ function runTile(run) {
 }
 
 // Full-screen member profile ("Member Stat"), modeled on Tom's reference screen.
-export default function MemberStatView({ member, me, runs, t, lang, now, onClose, onEditSelf }) {
+// When `embedded` is true it renders inline (used at the top of the My Stat
+// tab) without the fixed overlay, scroll lock, Escape-to-close or back arrow.
+export default function MemberStatView({ member, me, runs, t, lang, now, onClose, onEditSelf, embedded = false, children }) {
   const [photoRun, setPhotoRun] = useState(null);
   const [showAllRuns, setShowAllRuns] = useState(false);
   const scrollRef = useRef(null);
@@ -53,12 +55,13 @@ export default function MemberStatView({ member, me, runs, t, lang, now, onClose
 
   // Lock page scroll while the full-screen view is open.
   useEffect(() => {
+    if (embedded) return undefined;
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
       document.body.style.overflow = prev;
     };
-  }, []);
+  }, [embedded]);
 
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
@@ -68,12 +71,13 @@ export default function MemberStatView({ member, me, runs, t, lang, now, onClose
 
   // Escape closes the view (unless the photo preview modal is open on top).
   useEffect(() => {
+    if (embedded) return undefined;
     const onKey = (e) => {
       if (e.key === 'Escape' && !photoRun) onClose?.();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, photoRun]);
+  }, [embedded, onClose, photoRun]);
 
   if (!member) return null;
 
@@ -89,16 +93,17 @@ export default function MemberStatView({ member, me, runs, t, lang, now, onClose
   const upcoming = s.challenges.filter((c) => !c.done);
   const orderedBadges = [...earned, ...upcoming];
 
-  return (
-    <div className="mstat-overlay" ref={scrollRef} role="dialog" aria-modal="true" aria-label={member.name}>
-      <div className="mstat-shell">
+  const shell = (
+    <div className="mstat-shell">
         {/* ---------- Top bar ---------- */}
         <div className="mstat-topbar">
-          <button type="button" className="mstat-back-btn" onClick={onClose} aria-label={t('memberstat.back')}>
-            <Icon name="arrowLeft" size={20} />
-          </button>
+          {embedded ? null : (
+            <button type="button" className="mstat-back-btn" onClick={onClose} aria-label={t('memberstat.back')}>
+              <Icon name="arrowLeft" size={20} />
+            </button>
+          )}
           <span className="mstat-topbar-label">{t('common.appName')}</span>
-          {isSelf ? (
+          {isSelf && onEditSelf ? (
             <button type="button" className="btn btn-mini btn-ghost mstat-edit-btn" onClick={onEditSelf}>
               <Icon name="edit" size={14} /> {t('memberstat.editSelf')}
             </button>
@@ -391,33 +396,51 @@ export default function MemberStatView({ member, me, runs, t, lang, now, onClose
             })}
           </div>
         </section>
-      </div>
 
-      {/* ---------- Photo preview ---------- */}
-      <Modal
-        open={Boolean(photoRun)}
-        title={
-          photoRun
-            ? t('memberstat.photoTitle', { name: member.name, date: fmtDateFull(photoRun.run_date, lang) })
-            : ''
-        }
-        onClose={() => setPhotoRun(null)}
-        wide
-      >
-        {photoRun ? (
-          <div className="mstat-photo-wrap">
-            <img className="mstat-photo" src={photoRun.photo_url} alt={photoRun.note || ''} />
-            <div className="mstat-photo-meta">
-              <strong>{fmtMiles(photoRun.distance_mi)} mi</strong>
-              {paceSec(photoRun.distance_mi, photoRun.duration_sec) != null ? (
-                <> · {fmtDuration(paceSec(photoRun.distance_mi, photoRun.duration_sec))} /mi</>
-              ) : null}
-              {Number(photoRun.duration_sec) > 0 ? <> · {fmtDuration(photoRun.duration_sec)}</> : null}
-              {photoRun.note ? <> · “{photoRun.note}”</> : null}
-            </div>
+        {children}
+      </div>
+  );
+
+  const photoModal = (
+    <Modal
+      open={Boolean(photoRun)}
+      title={
+        photoRun
+          ? t('memberstat.photoTitle', { name: member.name, date: fmtDateFull(photoRun.run_date, lang) })
+          : ''
+      }
+      onClose={() => setPhotoRun(null)}
+      wide
+    >
+      {photoRun ? (
+        <div className="mstat-photo-wrap">
+          <img className="mstat-photo" src={photoRun.photo_url} alt={photoRun.note || ''} />
+          <div className="mstat-photo-meta">
+            <strong>{fmtMiles(photoRun.distance_mi)} mi</strong>
+            {paceSec(photoRun.distance_mi, photoRun.duration_sec) != null ? (
+              <> · {fmtDuration(paceSec(photoRun.distance_mi, photoRun.duration_sec))} /mi</>
+            ) : null}
+            {Number(photoRun.duration_sec) > 0 ? <> · {fmtDuration(photoRun.duration_sec)}</> : null}
+            {photoRun.note ? <> · “{photoRun.note}”</> : null}
           </div>
-        ) : null}
-      </Modal>
+        </div>
+      ) : null}
+    </Modal>
+  );
+
+  if (embedded) {
+    return (
+      <div className="mstat-embedded" aria-label={member.name}>
+        {shell}
+        {photoModal}
+      </div>
+    );
+  }
+
+  return (
+    <div className="mstat-overlay" ref={scrollRef} role="dialog" aria-modal="true" aria-label={member.name}>
+      {shell}
+      {photoModal}
     </div>
   );
 }

@@ -160,7 +160,7 @@ code {
 .app-column {
   max-width: 700px;
   margin: 0 auto;
-  padding: 18px clamp(14px, 4vw, 26px) calc(118px + env(safe-area-inset-bottom));
+  padding: calc(18px + env(safe-area-inset-top)) clamp(14px, 4vw, 26px) calc(118px + env(safe-area-inset-bottom));
 }
 
 .tab-main {
@@ -2984,6 +2984,16 @@ code {
   gap: 8px;
 }
 
+.mystat-extra-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.mystat-extra-value {
+  font-size: 19px;
+}
+
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3537,10 +3547,20 @@ button.podium-slot:active {
 .mstat-shell {
   max-width: 700px;
   margin: 0 auto;
-  padding: 14px clamp(14px, 4vw, 26px) calc(44px + env(safe-area-inset-bottom));
+  padding: calc(14px + env(safe-area-inset-top)) clamp(14px, 4vw, 26px) calc(44px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+/* Embedded inside the My Stat tab: the app column already supplies padding. */
+.mstat-embedded {
+  min-width: 0;
+}
+
+.mstat-embedded .mstat-shell {
+  max-width: none;
+  padding: 0;
 }
 
 .mstat-topbar {

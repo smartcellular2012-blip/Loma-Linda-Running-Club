@@ -322,6 +322,53 @@ export function parseRunText(raw) {
     if (v >= 40 && v <= 230) out.heartRate = v;
   }
 
+  // ---- location: Strava header line "Today at 8:10 AM · Redlands, California" ----
+  // (OCR often reads the middle dot as "-", "|" or "•"). Take the trailing
+  // "City, State"-looking part of a line that has a separator.
+  const locLines = text
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+  for (const line of locLines) {
+    const parts = line
+      .split(/\s+[–—-]\s+|\s*[·•・|｜]\s*/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (parts.length < 2) continue;
+    const cand = parts[parts.length - 1].replace(/[.,;:]+$/, '').trim();
+    if (
+      cand.length >= 3 &&
+      cand.length <= 60 &&
+      !/\d/.test(cand) &&
+      /^[A-Za-z\u00C0-\u024F][A-Za-z\u00C0-\u024F .'\-]+,\s*[A-Za-z\u00C0-\u024F][A-Za-z\u00C0-\u024F .'\-]+$/.test(cand)
+    ) {
+      out.location = cand;
+      break;
+    }
+  }
+
+  // ---- title: the headline line Strava prints right under the header line
+  // (e.g. "Morning Run" or a custom name). Skip generic Strava defaults and
+  // label lines so we never put "Morning Run" or "Distance Avg Pace" in a title.
+  const GENERIC_TITLE = /^(?:(?:morning|afternoon|evening|night|lunch|midday|weekend|sunset|sunrise)\s+)?(?:run|walk|ride|jog|hike|workout)$/i;
+  const LABEL_LINE = /^(?:distance|avg\.?\s*pace|average\s+pace|moving\s+time|elapsed\s+time|elevation(?:\s+gain)?|calories|avg\.?\s*heart\s*rate|heart\s*rate|pace|time|splits?|notes?|location)\b/i;
+  const headerIdx = locLines.findIndex(
+    (l) => /(?:today|yesterday)\s+at\s+\d{1,2}:\d{2}/i.test(l) || (out.location && l.includes(out.location))
+  );
+  const titleCand = headerIdx >= 0 ? locLines[headerIdx + 1] || '' : '';
+  if (
+    titleCand &&
+    titleCand.length >= 2 &&
+    titleCand.length <= 60 &&
+    /[A-Za-z]/.test(titleCand) &&
+    !/\d/.test(titleCand) &&
+    !/[·•・|｜]/.test(titleCand) &&
+    !LABEL_LINE.test(titleCand) &&
+    !GENERIC_TITLE.test(titleCand.trim())
+  ) {
+    out.title = titleCand.trim();
+  }
+
   // If we have distance + duration, compute pace when missing
   if (out.durationSec && out.distanceMi && !out.paceSec) {
     out.paceSec = Math.round(out.durationSec / out.distanceMi);

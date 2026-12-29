@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Icon from './Icon';
 import { ConfirmModal, Modal } from './ui';
-import { blobToDataUrl } from '../lib/image';
+import { blobToDataUrl, ocrImage, parseRunText } from '../lib/image';
 import { fmtDuration, fmtMiles, paceSec } from '../lib/logic';
 
 // Group Runs (Team Ranking → 그룹런 / Group Runs) — monthly calendar + photo-on-top
@@ -476,7 +476,14 @@ export default function GroupRunsTab({ me, members = [], t, lang = 'en', now, ap
   const [form, setForm] = useState(null);
   const [formError, setFormError] = useState('');
   const [photoBusy, setPhotoBusy] = useState(false);
+  const [ocrBusy, setOcrBusy] = useState(false);
+  const [ocrPercent, setOcrPercent] = useState(0);
+  const [ocrMessage, setOcrMessage] = useState('');
   const [saving, setSaving] = useState(false);
+  const formRef = useRef(null);
+  useEffect(() => {
+    formRef.current = form;
+  }, [form]);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
 
@@ -486,6 +493,8 @@ export default function GroupRunsTab({ me, members = [], t, lang = 'en', now, ap
   const openNew = () => {
     const date = selectedDate || todayStr;
     setFormError('');
+    setOcrMessage('');
+    setOcrPercent(0);
     setForm({
       id: null,
       run_date: date,
@@ -504,6 +513,8 @@ export default function GroupRunsTab({ me, members = [], t, lang = 'en', now, ap
 
   const openEdit = (run) => {
     setFormError('');
+    setOcrMessage('');
+    setOcrPercent(0);
     setForm({
       id: run.id,
       run_date: run.run_date,
@@ -521,9 +532,11 @@ export default function GroupRunsTab({ me, members = [], t, lang = 'en', now, ap
   };
 
   const closeForm = () => {
-    if (saving || photoBusy) return;
+    if (saving || photoBusy || ocrBusy) return;
     setForm(null);
     setFormError('');
+    setOcrMessage('');
+    setOcrPercent(0);
   };
 
   const onFormDateChange = (value) => {
@@ -595,6 +608,62 @@ export default function GroupRunsTab({ me, members = [], t, lang = 'en', now, ap
 
   const removePhoto = (index) => {
     setForm((prev) => (prev ? { ...prev, photos: prev.photos.filter((_, i) => i !== index) } : prev));
+  };
+
+  // ---- Auto-fill from a run screenshot (Strava / watch) ----
+  // On-device Tesseract.js OCR (lazy chunk, $0, no API key). The screenshot is
+  // only read — it is never added to the public group photos list.
+  const onPickScreenshot = async (e) => {
+    const file = (e.target.files || [])[0];
+    e.target.value = '';
+    if (!file || !form || ocrBusy) return;
+    setOcrBusy(true);
+    setOcrPercent(0);
+    setOcrMessage('');
+    try {
+      const { text, confidence } = await ocrImage(file, (p) => {
+        setOcrPercent(Math.max(0, Math.min(100, Math.round((p && p.percent) || 0))));
+      });
+      const parsed = parseRunText(text);
+      const hasDist = parsed.distanceMi != null && parsed.distanceMi > 0;
+      const hasTime = parsed.durationSec != null && parsed.durationSec > 0;
+      if (!hasDist && !hasTime) {
+        setOcrMessage(t('groupRuns.ocrNothing'));
+        return;
+      }
+      const cur = formRef.current || form;
+      const locEmpty = !String(cur.location || '').trim();
+      const titleEmpty = !String(cur.title || '').trim();
+      const takeLoc = Boolean(parsed.location) && locEmpty;
+      const takeTitle = Boolean(parsed.title) && titleEmpty;
+      setForm((prev) => {
+        if (!prev) return prev;
+        const next = { ...prev };
+        if (hasDist) next.distance = String(parsed.distanceMi);
+        if (hasTime) next.time = fmtDuration(parsed.durationSec);
+        if (takeLoc) next.location = parsed.location;
+        if (takeTitle) next.title = parsed.title;
+        return next;
+      });
+      const parts = [];
+      if (hasDist) parts.push(`${Number(parsed.distanceMi).toFixed(2)} mi`);
+      if (hasTime) parts.push(fmtDuration(parsed.durationSec));
+      if (hasDist && hasTime) parts.push(`${fmtDuration(Math.round(parsed.durationSec / parsed.distanceMi))} /mi`);
+      if (parsed.distanceUnit === 'km' && parsed.distanceRaw != null && hasDist) {
+        parts.push(t('groupRuns.ocrKmNote', { raw: parsed.distanceRaw, mi: Number(parsed.distanceMi).toFixed(2) }));
+      }
+      if (takeLoc) parts.push(parsed.location);
+      if (takeTitle) parts.push(parsed.title);
+      let msg = t('groupRuns.ocrDone', { summary: parts.join(' · ') });
+      if (confidence > 0 && confidence < 45) msg += ` · ${t('groupRuns.ocrLowConfidence')}`;
+      setOcrMessage(msg);
+    } catch (err) {
+      console.error('[llrc] screenshot OCR failed', err);
+      setOcrMessage(t('groupRuns.ocrFailed'));
+    } finally {
+      setOcrBusy(false);
+      setOcrPercent(0);
+    }
   };
 
   const previewDist = form ? Number(String(form.distance).replace(',', '.')) : NaN;
@@ -803,10 +872,10 @@ export default function GroupRunsTab({ me, members = [], t, lang = 'en', now, ap
         footer={
           form ? (
             <>
-              <button type="button" className="btn btn-ghost" onClick={closeForm} disabled={saving || photoBusy}>
+              <button type="button" className="btn btn-ghost" onClick={closeForm} disabled={saving || photoBusy || ocrBusy}>
                 {t('common.cancel')}
               </button>
-              <button type="button" className="btn btn-primary" onClick={saveForm} disabled={saving || photoBusy}>
+              <button type="button" className="btn btn-primary" onClick={saveForm} disabled={saving || photoBusy || ocrBusy}>
                 {saving ? t('common.saving') : t('common.save')}
               </button>
             </>
@@ -885,6 +954,37 @@ export default function GroupRunsTab({ me, members = [], t, lang = 'en', now, ap
                 </strong>
               </div>
             ) : null}
+
+            {/* Auto-fill from a Strava / watch run screenshot (OCR on this device; not added to photos) */}
+            <div className="gr-ocr-box">
+              <label className={`gr-ocr-btn ${ocrBusy ? 'is-busy' : ''}`}>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="gr-ocr-input"
+                  onChange={onPickScreenshot}
+                  disabled={ocrBusy}
+                />
+                <Icon name="sparkles" size={15} /> {ocrBusy ? t('groupRuns.ocrReading') : t('groupRuns.ocrBtn')}
+              </label>
+              {ocrBusy ? (
+                <div className="ocr-progress">
+                  <div className="ocr-status">
+                    <span className="spinner" />{' '}
+                    <span>{t('groupRuns.ocrReadingPct', { pct: ocrPercent })}</span>
+                  </div>
+                  <div className="progress-bar progress-sm">
+                    <span style={{ width: `${Math.max(4, ocrPercent)}%` }} />
+                  </div>
+                </div>
+              ) : null}
+              {ocrMessage && !ocrBusy ? (
+                <div className="ocr-message gr-ocr-message" role="status">
+                  {ocrMessage}
+                </div>
+              ) : null}
+              {!ocrBusy && !ocrMessage ? <span className="gr-hint muted small">{t('groupRuns.ocrHint')}</span> : null}
+            </div>
 
             <label className="field">
               <span className="field-label">{t('groupRuns.location')}</span>

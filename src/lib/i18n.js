@@ -355,6 +355,7 @@ const en = {
     commentDeleted: 'Comment deleted',
     commentFailed: 'Could not post the comment. Please try again.',
     reactFailed: 'Could not update the reaction. Please try again.',
+    finishCard: 'Finish card',
   },
   challenge: {
     headerCount: 'Challenge {done}/{total}',
@@ -504,6 +505,8 @@ const en = {
     share: 'Share',
     hint: 'Save the image and share it to Instagram or Stories!',
     done: 'Finish card ready!',
+    groupTitle: 'Group finish card',
+    groupHint: 'Save the group finish card and share it to Instagram, Stories or the club chat!',
   },
   setup: {
     title: 'Supabase is connected — one last step',
@@ -873,6 +876,7 @@ const ko = {
     commentDeleted: '댓글을 삭제했어요',
     commentFailed: '댓글을 등록하지 못했어요. 다시 시도해 주세요.',
     reactFailed: '반응을 반영하지 못했어요. 다시 시도해 주세요.',
+    finishCard: '피니시 카드',
   },
   challenge: {
     headerCount: '챌린지 {done}/{total}',
@@ -1022,6 +1026,8 @@ const ko = {
     share: '공유',
     hint: '이미지를 저장해서 인스타그램이나 스토리에 공유해 보세요!',
     done: '피니시 카드가 완성됐어요!',
+    groupTitle: '그룹 피니시 카드',
+    groupHint: '그룹 피니시 카드를 저장해 인스타그램·스토리·클럽 채팅에 공유해 보세요!',
   },
   setup: {
     title: 'Supabase가 연결됐어요 — 마지막 한 단계만 남았어요',

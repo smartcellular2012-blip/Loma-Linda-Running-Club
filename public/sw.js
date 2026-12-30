@@ -1,5 +1,5 @@
 /* Loma Linda Running Club — offline-first service worker (works at any sub-path) */
-const CACHE = 'llrc-cache-v24';
+const CACHE = 'llrc-cache-v25';
 
 // Everything is resolved relative to the folder that contains sw.js, so the
 // same file works at https://host/ and at https://host/loma-linda-running-club/.

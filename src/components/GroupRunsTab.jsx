@@ -2,8 +2,21 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Avatar from './Avatar';
 import Icon from './Icon';
 import { ConfirmModal, Modal } from './ui';
+import GroupFinishCard from './GroupFinishCard';
 import { blobToDataUrl, ocrImage, parseRunText } from '../lib/image';
 import { fmtDateTimeShort, fmtDuration, fmtMiles, paceSec } from '../lib/logic';
+import {
+  DOW_EN,
+  DOW_KO,
+  MON_EN,
+  RUN_TYPES,
+  formatRunDate,
+  parseYmd,
+  typeLabel,
+  typeSlug,
+} from '../lib/groupRuns';
+
+export { formatRunDate, parseYmd }; 
 import {
   applyReactionToggle,
   normalizeGroupRunComments,
@@ -14,18 +27,6 @@ import {
 // run cards. Coach and delegated Group Run Admins can add / edit / delete runs.
 
 const CLUB_TZ = 'America/Los_Angeles';
-const DOW_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const DOW_KO = ['일', '월', '화', '수', '목', '금', '토'];
-const MON_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-const RUN_TYPES = [
-  { value: 'Regular Run', key: 'groupRuns.typeRegular', slug: 'regular' },
-  { value: 'LSD', key: 'groupRuns.typeLsd', slug: 'lsd' },
-  { value: 'Trail Run', key: 'groupRuns.typeTrail', slug: 'trail' },
-  { value: 'Interval', key: 'groupRuns.typeInterval', slug: 'interval' },
-  { value: 'Hill', key: 'groupRuns.typeHill', slug: 'hill' },
-  { value: 'Special', key: 'groupRuns.typeSpecial', slug: 'special' },
-];
 
 // Quick-select club locations (exact spelling used on run cards).
 export const GROUP_RUN_LOCATIONS = [
@@ -65,28 +66,6 @@ export function pacificDateStr(now = new Date()) {
   return `${out.year}-${out.month}-${out.day}`;
 }
 
-export function parseYmd(str) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(str || ''));
-  if (!m) return null;
-  const year = Number(m[1]);
-  const month = Number(m[2]);
-  const day = Number(m[3]);
-  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
-  return { year, month, day };
-}
-
-function ymdWeekday(year, month, day) {
-  return new Date(Date.UTC(year, month - 1, day)).getUTCDay();
-}
-
-export function formatRunDate(str, lang = 'en') {
-  const p = parseYmd(str);
-  if (!p) return String(str || '');
-  const dow = ymdWeekday(p.year, p.month, p.day);
-  if (lang === 'ko') return `${p.year}년 ${p.month}월 ${p.day}일 (${DOW_KO[dow]})`;
-  return `${DOW_EN[dow]}, ${MON_EN[p.month - 1]} ${p.day}, ${p.year}`;
-}
-
 function formatMonthTitle(year, month, lang = 'en') {
   return lang === 'ko' ? `${year}년 ${month}월` : `${MON_EN[month - 1]} ${year}`;
 }
@@ -111,16 +90,6 @@ export function parseTimeInput(text) {
     return h * 3600 + min * 60 + sec;
   }
   return null;
-}
-
-function typeSlug(value) {
-  const def = RUN_TYPES.find((x) => x.value === value);
-  return def ? def.slug : 'regular';
-}
-
-function typeLabel(value, t) {
-  const def = RUN_TYPES.find((x) => x.value === value);
-  return def ? t(def.key) : value || 'Regular Run';
 }
 
 function readLocal(key, fallback) {
@@ -207,6 +176,7 @@ function GroupRunCard({
   onEdit,
   onDelete,
   onOpenPhoto,
+  onFinishCard,
   onReact,
   onAddComment,
   onDeleteComment,
@@ -371,6 +341,16 @@ function GroupRunCard({
             ) : null}
           </div>
         ) : null}
+
+        <div className="gr-finish-row">
+          <button
+            type="button"
+            className="btn btn-mini btn-accent-soft gr-finish-btn"
+            onClick={() => onFinishCard && onFinishCard(run)}
+          >
+            <Icon name="image" size={14} /> {t('groupRuns.finishCard')}
+          </button>
+        </div>
 
         {run.location ? (
           <div className="gr-location">
@@ -666,6 +646,7 @@ export default function GroupRunsTab({ me, members = [], t, lang = 'en', now, ap
   }, [form]);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const [finishRun, setFinishRun] = useState(null);
 
   const formAutoIds = form ? autoGoingIds(form.run_date) : [];
   const formAutoSet = useMemo(() => new Set(formAutoIds), [formAutoIds]);
@@ -1153,6 +1134,7 @@ export default function GroupRunsTab({ me, members = [], t, lang = 'en', now, ap
               onEdit={openEdit}
               onDelete={setDeleteTarget}
               onOpenPhoto={openPhoto}
+              onFinishCard={setFinishRun}
               onReact={reactToRun}
               onAddComment={addCommentToRun}
               onDeleteComment={deleteCommentFromRun}
@@ -1500,6 +1482,17 @@ export default function GroupRunsTab({ me, members = [], t, lang = 'en', now, ap
           if (!deleteBusy) setDeleteTarget(null);
         }}
         busy={deleteBusy}
+      />
+
+      {/* ================= Group finish card ================= */}
+      <GroupFinishCard
+        open={Boolean(finishRun)}
+        run={finishRun}
+        members={members}
+        t={t}
+        lang={lang}
+        onClose={() => setFinishRun(null)}
+        showToast={showToast}
       />
 
       {/* ================= Full-screen photo lightbox ================= */}

@@ -439,9 +439,9 @@ function insideArchOuter(px, py, cx) {
 function gateHeadline(run, hasDist, dist) {
   if (hasDist) {
     const d = fmtMiles(dist);
-    return { pre: 'Finish ', rest: `${d} mi!`, all: `Finish ${d} mi!` };
+    return { pre: 'Finished ', rest: `${d} mi!`, all: `Finished ${d} mi!` };
   }
-  const title = run.title && String(run.title).trim() ? String(run.title).trim() : 'Group Run Finish!';
+  const title = run.title && String(run.title).trim() ? String(run.title).trim() : 'Group Run Finished!';
   return { pre: '', rest: title, all: title };
 }
 

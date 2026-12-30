@@ -188,18 +188,18 @@ function attendeeNames(run, members) {
   return names;
 }
 
-// "With Gina Kim, Ahram Cho +2" · KO "Gina Kim, Ahram Cho 외 2명 함께"
+// "With Gina Kim, Ahram Cho +2" · KO "함께 달린 사람 · Gina Kim, Ahram Cho 외 2명"
 function buildAttendeeText(names, lang) {
   if (!names.length) return '';
   const build = (list) => {
     const rest = names.length - list.length;
     const base = list.join(', ');
-    if (lang === 'ko') return rest > 0 ? `${base} 외 ${rest}명 함께` : `${base} 함께`;
+    if (lang === 'ko') return rest > 0 ? `함께 달린 사람 · ${base} 외 ${rest}명` : `함께 달린 사람 · ${base}`;
     return rest > 0 ? `With ${base} +${rest}` : `With ${base}`;
   };
   let kept = names.slice();
   let text = build(kept);
-  while (kept.length > 1 && text.length > 44) {
+  while (kept.length > 1 && text.length > 46) {
     kept = kept.slice(0, -1);
     text = build(kept);
   }
@@ -253,7 +253,7 @@ function drawPhotoHero(ctx, photo, logo) {
   ctx.beginPath();
   ctx.arc(bx, by, BADGE_R, 0, Math.PI * 2);
   ctx.clip();
-  drawEmblem(ctx, logo, bx, by - 2, BADGE_R * 1.55, BADGE_R * 1.18);
+  drawEmblem(ctx, logo, bx, by - 2, BADGE_R * 1.78, BADGE_R * 1.3);
   ctx.restore();
 
   ctx.save();
@@ -348,21 +348,24 @@ async function drawCard(canvas, { run, members, lang, t }) {
   const ctx = canvas.getContext('2d');
   if (!run) return;
 
-  // ---- Backdrop ----
+  // ---- Backdrop: soft colour washes over an ice-white gradient ----
   const g = ctx.createLinearGradient(0, 0, W, H);
   g.addColorStop(0, '#f9fbfd');
   g.addColorStop(1, '#e7edf5');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
 
-  ctx.fillStyle = 'rgba(239, 91, 58, 0.14)';
-  ctx.beginPath();
-  ctx.arc(W - 20, 30, 380, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = 'rgba(31, 77, 59, 0.1)';
-  ctx.beginPath();
-  ctx.arc(-40, H - 30, 420, 0, Math.PI * 2);
-  ctx.fill();
+  const wash = (cx, cy, r, rgb) => {
+    const rg = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+    rg.addColorStop(0, `rgba(${rgb}, 0.34)`);
+    rg.addColorStop(0.55, `rgba(${rgb}, 0.12)`);
+    rg.addColorStop(1, `rgba(${rgb}, 0)`);
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, W, H);
+  };
+  wash(W - 40, 20, 560, '239, 91, 58');
+  wash(-20, H, 620, '31, 77, 59');
+  wash(W * 0.5, H * 0.5, 700, '255, 255, 255');
 
   // ---- White card ----
   ctx.save();

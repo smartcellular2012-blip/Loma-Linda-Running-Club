@@ -907,6 +907,11 @@ const supabaseApi = {
 
   // Group Runs (table: public.group_runs)
   async getGroupRuns() {
+    // TEMP verification hook (?testruns=1) — remove before release.
+    if (typeof window !== 'undefined' && /[?&]testruns=1/.test(window.location.search)) {
+      const mod = await import('./testRuns');
+      return mod.TEST_GROUP_RUNS;
+    }
     const { data, error } = await sb()
       .from('group_runs')
       .select('*')

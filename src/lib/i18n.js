@@ -507,6 +507,9 @@ const en = {
     done: 'Finish card ready!',
     groupTitle: 'Group finish card',
     groupHint: 'Save the group finish card and share it to Instagram, Stories or the club chat!',
+    styleLabel: 'Card style',
+    styleGate: 'Finish Gate',
+    styleClean: 'Clean',
   },
   setup: {
     title: 'Supabase is connected — one last step',
@@ -1028,6 +1031,9 @@ const ko = {
     done: '피니시 카드가 완성됐어요!',
     groupTitle: '그룹 피니시 카드',
     groupHint: '그룹 피니시 카드를 저장해 인스타그램·스토리·클럽 채팅에 공유해 보세요!',
+    styleLabel: '카드 스타일',
+    styleGate: '피니시 게이트',
+    styleClean: '클린',
   },
   setup: {
     title: 'Supabase가 연결됐어요 — 마지막 한 단계만 남았어요',

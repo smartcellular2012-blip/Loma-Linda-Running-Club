@@ -44,7 +44,7 @@ export default function Header({ t, lang, setLang, theme, setTheme, member, now,
     <header className="app-header">
       <div className="header-top">
         <div className="brand">
-          <img className="brand-logo" src={asset('icons/logo-mark.png?v=13')} alt="Loma Linda Running Club" />
+          <img className="brand-logo" src={asset('icons/logo-mark.png?v=28')} alt="Loma Linda Running Club" />
           <div className="brand-text">
             <div className="brand-name">{t('common.appName')}</div>
             <div className="header-date">

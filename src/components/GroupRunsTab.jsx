@@ -46,8 +46,26 @@ export function matchPresetLocation(value) {
   return GROUP_RUN_LOCATIONS.find((loc) => loc.toLowerCase() === v) || '';
 }
 
-const RUNS_LS_KEY = 'llrc_group_runs_v1';
+// v28: the run list is cached WITHOUT photos (tiny summary rows). The heavy
+// base64 `photos` column is fetched lazily for the selected day and kept in a
+// session memory cache. The old v1 key stored whole rows (≈17 MB) and silently
+// failed localStorage's quota, so it is cleared on load.
+const LEGACY_RUNS_LS_KEY = 'llrc_group_runs_v1';
+const RUNS_SUMMARY_LS_KEY = 'llrc_group_runs_summary_v2';
 const RSVP_LS_KEY = 'llrc_session_rsvps_v1';
+const groupPhotoMem = new Map(); // runId -> { key, photos }
+
+const photoKeyOf = (run) => `${run.id}|${run.updated_at || ''}`;
+function readMemPhotos(run) {
+  const hit = groupPhotoMem.get(run.id);
+  return hit && hit.key === photoKeyOf(run) ? hit.photos : undefined;
+}
+function writeMemPhotos(run, photos) {
+  groupPhotoMem.set(run.id, { key: photoKeyOf(run), photos: Array.isArray(photos) ? photos : [] });
+}
+function readCachedSummary() {
+  return readLocal(RUNS_SUMMARY_LS_KEY, []).filter((r) => r && r.run_date && !Array.isArray(r.photos));
+}
 
 const pad2 = (n) => String(n).padStart(2, '0');
 
@@ -168,6 +186,7 @@ async function compressGroupPhoto(file, maxWidth = 1280, quality = 0.78) {
 
 function GroupRunCard({
   run,
+  photos: photosProp,
   members,
   me,
   t,
@@ -181,7 +200,12 @@ function GroupRunCard({
   onAddComment,
   onDeleteComment,
 }) {
-  const photos = Array.isArray(run.photos) ? run.photos.filter(Boolean) : [];
+  const photos = Array.isArray(photosProp)
+    ? photosProp.filter(Boolean)
+    : !photosProp && Array.isArray(run.photos)
+      ? run.photos.filter(Boolean)
+      : [];
+  const photosPending = photosProp === undefined || photosProp === 'pending';
   const [idx, setIdx] = useState(0);
   const touchX = useRef(null);
   const safeIdx = photos.length ? Math.min(idx, photos.length - 1) : 0;
@@ -301,10 +325,14 @@ function GroupRunCard({
           ) : null}
         </div>
       ) : (
-        <div className="gr-hero gr-hero-empty" aria-hidden="true">
-          <span className="gr-hero-empty-icon">
-            <Icon name="image" size={26} />
-          </span>
+        <div className={`gr-hero gr-hero-empty ${photosPending ? 'gr-hero-loading' : ''}`} aria-hidden="true">
+          {photosPending ? (
+            <span className="spinner" />
+          ) : (
+            <span className="gr-hero-empty-icon">
+              <Icon name="image" size={26} />
+            </span>
+          )}
         </div>
       )}
 
@@ -493,9 +521,13 @@ export default function GroupRunsTab({ me, members = [], t, lang = 'en', now, ap
   const todayStr = useMemo(() => pacificDateStr(now), [now]);
   const todayParts = useMemo(() => parseYmd(todayStr) || { year: 2026, month: 1, day: 1 }, [todayStr]);
 
-  const [runs, setRuns] = useState([]);
+  const [runs, setRuns] = useState(() => sortRuns(readCachedSummary()));
   const [rsvps, setRsvps] = useState([]);
-  const [loaded, setLoaded] = useState(false);
+  const [loaded, setLoaded] = useState(() => readCachedSummary().length > 0);
+  const [photosById, setPhotosById] = useState({}); // runId -> photos[] | 'pending'
+  const photosRef = useRef({});
+  photosRef.current = photosById;
+  const pendingPhotoIds = useRef(new Set());
   const [viewYear, setViewYear] = useState(todayParts.year);
   const [viewMonth, setViewMonth] = useState(todayParts.month);
   const [selectedDate, setSelectedDate] = useState(null);
@@ -503,36 +535,43 @@ export default function GroupRunsTab({ me, members = [], t, lang = 'en', now, ap
   const runsRef = useRef([]);
   runsRef.current = runs;
 
-  // ---- Load group runs + Going RSVPs (live + local mirror fallback) ----
+  // ---- Load group runs + Going RSVPs (stale-while-revalidate, parallel) ----
+  // Cached summary rows (no photos) render the calendar on the very first paint;
+  // the fresh summary (~14 KB instead of ~17 MB) replaces them in the background.
   useEffect(() => {
     let alive = true;
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.removeItem(LEGACY_RUNS_LS_KEY);
+    } catch (e) {
+      /* ignore */
+    }
     (async () => {
-      let nextRuns = readLocal(RUNS_LS_KEY, []);
+      let freshRuns = null;
       let nextRsvps = readLocal(RSVP_LS_KEY, []);
-      try {
-        if (api && typeof api.getGroupRuns === 'function') {
-          const rows = await api.getGroupRuns();
-          if (Array.isArray(rows)) {
-            nextRuns = rows;
-            writeLocal(RUNS_LS_KEY, rows);
-          }
-        }
-      } catch (e) {
-        /* offline / table not ready: keep the local mirror */
-      }
-      try {
-        if (api && typeof api.getSessionRsvps === 'function') {
-          const rows = await api.getSessionRsvps();
-          if (Array.isArray(rows)) {
-            nextRsvps = rows;
-            writeLocal(RSVP_LS_KEY, rows);
-          }
-        }
-      } catch (e) {
-        /* offline: keep the local mirror */
+      const pRuns =
+        api && typeof api.getGroupRuns === 'function'
+          ? api.getGroupRuns().catch((e) => {
+              console.warn('[llrc] group runs refresh failed (using cache)', e);
+              return null;
+            })
+          : Promise.resolve(null);
+      const pRsvps =
+        api && typeof api.getSessionRsvps === 'function'
+          ? api.getSessionRsvps().catch(() => null)
+          : Promise.resolve(null);
+      const [rows, rsvpRows] = await Promise.all([pRuns, pRsvps]);
+      if (Array.isArray(rows)) freshRuns = rows;
+      if (Array.isArray(rsvpRows)) {
+        nextRsvps = rsvpRows;
+        writeLocal(RSVP_LS_KEY, rsvpRows);
       }
       if (!alive) return;
-      setRuns(sortRuns(nextRuns));
+      if (freshRuns) {
+        const summary = freshRuns.map(({ photos, ...rest }) => rest);
+        const sorted = sortRuns(summary);
+        setRuns(sorted);
+        writeLocal(RUNS_SUMMARY_LS_KEY, sorted);
+      }
       setRsvps(nextRsvps);
       setLoaded(true);
     })();
@@ -586,9 +625,79 @@ export default function GroupRunsTab({ me, members = [], t, lang = 'en', now, ap
     setViewMonth(m);
   };
 
-  const dayRuns = selectedDate ? runsByDate[selectedDate] || [] : [];
+  const dayRuns = useMemo(() => (selectedDate ? runsByDate[selectedDate] || [] : []), [selectedDate, runsByDate]);
   const dowLabels = lang === 'ko' ? DOW_KO : DOW_EN;
   const runCountLabel = (n) => (n === 1 ? t('groupRuns.countOne') : t('groupRuns.countRuns', { n }));
+
+  // ---- Lazy photos for the selected day (never blocks the calendar) ----
+  const photoFor = useCallback(
+    (run) => {
+      if (!run) return undefined;
+      const cur = photosById[run.id];
+      if (Array.isArray(cur)) return cur;
+      return readMemPhotos(run);
+    },
+    [photosById]
+  );
+
+  const ensurePhotos = useCallback(
+    async (run) => {
+      if (!run) return [];
+      const known = photoFor(run);
+      if (Array.isArray(known)) return known;
+      if (Array.isArray(run.photos)) {
+        writeMemPhotos(run, run.photos);
+        setPhotosById((prev) => ({ ...prev, [run.id]: run.photos }));
+        return run.photos;
+      }
+      let map = {};
+      if (api && typeof api.getGroupRunPhotos === 'function') {
+        map = await api.getGroupRunPhotos([run.id]);
+      }
+      const ph = Array.isArray(map[run.id]) ? map[run.id] : [];
+      writeMemPhotos(run, ph);
+      pendingPhotoIds.current.add(run.id);
+      setPhotosById((prev) => ({ ...prev, [run.id]: ph }));
+      return ph;
+    },
+    [api, photoFor]
+  );
+
+  useEffect(() => {
+    if (!loaded || !selectedDate) return;
+    const ids = dayRuns
+      .filter((r) => !pendingPhotoIds.current.has(r.id) && photosRef.current[r.id] === undefined && readMemPhotos(r) === undefined)
+      .map((r) => r.id);
+    if (!ids.length) return;
+    ids.forEach((id) => pendingPhotoIds.current.add(id));
+    setPhotosById((prev) => {
+      const next = { ...prev };
+      for (const id of ids) if (next[id] === undefined) next[id] = 'pending';
+      return next;
+    });
+    (async () => {
+      let map = {};
+      try {
+        if (api && typeof api.getGroupRunPhotos === 'function') {
+          map = await api.getGroupRunPhotos(ids);
+        } else {
+          for (const r of dayRuns) if (Array.isArray(r.photos)) map[r.id] = r.photos;
+        }
+      } catch (e) {
+        console.error('[llrc] group run photos failed', e);
+      }
+      setPhotosById((prev) => {
+        const next = { ...prev };
+        for (const r of dayRuns) {
+          if (!ids.includes(r.id)) continue;
+          const ph = Array.isArray(map[r.id]) ? map[r.id] : Array.isArray(r.photos) ? r.photos : [];
+          next[r.id] = ph;
+          writeMemPhotos(r, ph);
+        }
+        return next;
+      });
+    })();
+  }, [loaded, selectedDate, dayRuns, api]);
 
   // ---- Going RSVP auto-link (regular:YYYY-MM-DD / lsd:YYYY-MM-DD) ----
   const autoGoingIds = useCallback(
@@ -674,7 +783,15 @@ export default function GroupRunsTab({ me, members = [], t, lang = 'en', now, ap
     });
   };
 
-  const openEdit = (run) => {
+  const openEdit = async (run) => {
+    let photos;
+    try {
+      photos = await ensurePhotos(run);
+    } catch (e) {
+      console.error('[llrc] group run photos (edit) failed', e);
+      showToast?.(t('common.error'), 'error');
+      return;
+    }
     setFormError('');
     setOcrMessage('');
     setOcrPercent(0);
@@ -689,11 +806,22 @@ export default function GroupRunsTab({ me, members = [], t, lang = 'en', now, ap
       time: run.duration_sec ? fmtDuration(run.duration_sec) : '',
       location: run.location || '',
       notes: run.notes || '',
-      photos: Array.isArray(run.photos) ? [...run.photos] : [],
+      photos: Array.isArray(photos) ? [...photos] : [],
       attendeeIds: Array.isArray(run.attendee_ids) ? [...run.attendee_ids] : [],
       guestNames: Array.isArray(run.guest_names) ? [...run.guest_names] : [],
       guestInput: '',
     });
+  };
+
+  // Open the personal/group finish card for a day run — make sure its photos are loaded first.
+  const openFinishCard = async (run) => {
+    let photos;
+    try {
+      photos = await ensurePhotos(run);
+    } catch (e) {
+      photos = photoFor(run);
+    }
+    setFinishRun({ ...run, photos: Array.isArray(photos) ? photos : [] });
   };
 
   const closeForm = () => {
@@ -920,10 +1048,16 @@ export default function GroupRunsTab({ me, members = [], t, lang = 'en', now, ap
         ...payload,
       };
     }
+    const savedPhotos = Array.isArray(savedRow.photos) ? savedRow.photos : Array.isArray(payload.photos) ? payload.photos : [];
+    const summary = { ...savedRow };
+    delete summary.photos;
+    writeMemPhotos(summary, savedPhotos);
+    pendingPhotoIds.current.add(summary.id);
+    setPhotosById((prev) => ({ ...prev, [summary.id]: savedPhotos }));
     setRuns((prev) => {
-      const next = editingId ? prev.map((r) => (r.id === editingId ? { ...r, ...savedRow } : r)) : [savedRow, ...prev];
+      const next = editingId ? prev.map((r) => (r.id === editingId ? { ...r, ...summary } : r)) : [summary, ...prev];
       const sorted = sortRuns(next);
-      writeLocal(RUNS_LS_KEY, sorted);
+      writeLocal(RUNS_SUMMARY_LS_KEY, sorted);
       return sorted;
     });
     setSaving(false);
@@ -960,9 +1094,15 @@ export default function GroupRunsTab({ me, members = [], t, lang = 'en', now, ap
       showToast?.(t('common.error'));
       return;
     }
+    setPhotosById((prev) => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+    groupPhotoMem.delete(id);
     setRuns((prev) => {
       const next = prev.filter((r) => r.id !== id);
-      writeLocal(RUNS_LS_KEY, next);
+      writeLocal(RUNS_SUMMARY_LS_KEY, next);
       return next;
     });
     showToast?.(t('groupRuns.deleted'));
@@ -972,7 +1112,7 @@ export default function GroupRunsTab({ me, members = [], t, lang = 'en', now, ap
   const patchRunLocal = useCallback((runId, patch) => {
     setRuns((prev) => {
       const next = prev.map((r) => (r.id === runId ? { ...r, ...patch } : r));
-      writeLocal(RUNS_LS_KEY, next);
+      writeLocal(RUNS_SUMMARY_LS_KEY, next);
       return next;
     });
   }, []);
@@ -1126,6 +1266,7 @@ export default function GroupRunsTab({ me, members = [], t, lang = 'en', now, ap
             <GroupRunCard
               key={run.id}
               run={run}
+              photos={photoFor(run)}
               members={members}
               me={me}
               t={t}
@@ -1134,7 +1275,7 @@ export default function GroupRunsTab({ me, members = [], t, lang = 'en', now, ap
               onEdit={openEdit}
               onDelete={setDeleteTarget}
               onOpenPhoto={openPhoto}
-              onFinishCard={setFinishRun}
+              onFinishCard={openFinishCard}
               onReact={reactToRun}
               onAddComment={addCommentToRun}
               onDeleteComment={deleteCommentFromRun}

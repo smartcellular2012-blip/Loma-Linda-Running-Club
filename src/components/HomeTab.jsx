@@ -3,16 +3,20 @@ import Avatar from './Avatar';
 import Icon from './Icon';
 import { ConfirmModal, Modal, Segmented } from './ui';
 import CharacterCustomizer from './CharacterCustomizer';
+import FinishCard from './FinishCard';
 import { AdsForPlacement } from './AdBanner';
 import {
+  fmtDateDow,
   fmtDateShort,
   fmtDateTimeShort,
   fmtDuration,
   fmtMiles,
   fmtPace,
   getLevel,
+  inPeriod,
   isLiveNow,
   memberPeriodStats,
+  paceSec,
   parseDurationInput,
   toDateStr,
   totalMilesOf,
@@ -35,6 +39,15 @@ const TAG_OPTIONS = [
 ];
 
 const A2HS_KEY = 'llrc_a2hs_dismissed';
+
+// Run tile style for the expandable "This week" run list (same as Recent Runs).
+function runTile(run) {
+  const tags = (run.tags || []).map((x) => String(x).toLowerCase());
+  if (tags.includes('trail')) return { tone: 'mint', icon: 'mountain' };
+  if (tags.includes('road')) return { tone: 'blue', icon: 'wave' };
+  if (tags.includes('group')) return { tone: 'sunset', icon: 'sunrise' };
+  return { tone: 'pink', icon: 'sunrise' };
+}
 
 function sortRuns(runs) {
   return [...(runs || [])].sort((a, b) => {
@@ -248,7 +261,14 @@ export default function HomeTab({
   const totalMi = totalMilesOf(myRuns);
   const lvl = getLevel(totalMi);
   const weekStats = memberPeriodStats(myRuns, 'week', now);
+  const weekRuns = useMemo(
+    () => sortRuns(myRuns.filter((r) => inPeriod(r.run_date, 'week', now))),
+    [myRuns, now]
+  );
   const flags = weekDayFlags(myRuns, now);
+  const [weekOpen, setWeekOpen] = useState(false);
+  const [expandedWeekRunId, setExpandedWeekRunId] = useState(null);
+  const [finishRun, setFinishRun] = useState(null);
   const todayIdx = now.getDay();
   const liveOn = isLiveNow(me, now);
   const liveOthers = data.members.filter((m) => m.id !== me.id && isLiveNow(m, now));
@@ -740,12 +760,140 @@ export default function HomeTab({
             </div>
             <div className="week-block">
               <div className="muted small">{t('home.thisWeek')}</div>
-              <div className="week-summary">
-                {weekStats.runCount === 1
-                  ? t('home.weekSummaryOne', { runs: weekStats.runCount, mi: fmtMiles(weekStats.miles) })
-                  : t('home.weekSummaryMany', { runs: weekStats.runCount, mi: fmtMiles(weekStats.miles) })}
-              </div>
+              {(() => {
+                const summary =
+                  weekStats.runCount === 1
+                    ? t('home.weekSummaryOne', { runs: weekStats.runCount, mi: fmtMiles(weekStats.miles) })
+                    : t('home.weekSummaryMany', { runs: weekStats.runCount, mi: fmtMiles(weekStats.miles) });
+                return (
+                  <button
+                    type="button"
+                    className={`week-summary-btn ${weekOpen ? 'is-open' : ''}`}
+                    onClick={() => setWeekOpen((v) => !v)}
+                    aria-expanded={weekOpen}
+                    aria-controls="home-week-runs"
+                    aria-label={`${summary} — ${t('home.weekRunsToggleAria')}`}
+                  >
+                    <span className="week-summary">{summary}</span>
+                    <span className="week-summary-cue" aria-hidden="true">
+                      <Icon name={weekOpen ? 'chevronUp' : 'chevronDown'} size={13} strokeWidth={2.6} />
+                    </span>
+                  </button>
+                );
+              })()}
               <div className="muted small">{t('home.totalMiles', { mi: fmtMiles(totalMi) })}</div>
+            </div>
+          </div>
+        </div>
+
+        {/* ---------- This week runs accordion (expands from the summary row) ---------- */}
+        <div id="home-week-runs" className={`week-accordion ${weekOpen ? 'is-open' : ''}`}>
+          <div className="week-accordion-inner">
+            <div className="week-accordion-body">
+              {weekRuns.length ? (
+                <div className="mstat-run-list">
+                  {weekRuns.map((r) => {
+                    const tile = runTile(r);
+                    const pace = paceSec(r.distance_mi, r.duration_sec);
+                    const hasDur = Number(r.duration_sec) > 0;
+                    const metaParts = [];
+                    if (pace != null) metaParts.push(`${fmtDuration(pace)} /mi`);
+                    if (hasDur) metaParts.push(fmtDuration(r.duration_sec));
+                    const runOpen = expandedWeekRunId === r.id;
+                    const runBodyId = `home-week-run-${r.id}`;
+                    const hasElev = r.elevation_ft != null && r.elevation_ft !== '';
+                    const hasCal = r.calories != null && r.calories !== '';
+                    const hasHr = r.heart_rate != null && r.heart_rate !== '';
+                    const tagList = (r.tags || []).filter(Boolean);
+                    return (
+                      <div key={r.id} className={`mstat-run-item ${runOpen ? 'is-open' : ''} has-actions`}>
+                        <button
+                          type="button"
+                          className="mstat-run-row is-clickable"
+                          onClick={() => setExpandedWeekRunId((v) => (v === r.id ? null : r.id))}
+                          aria-expanded={runOpen}
+                          aria-controls={runBodyId}
+                        >
+                          <span className={`mstat-run-tile mstat-tone-${tile.tone}`}>
+                            <Icon name={tile.icon} size={20} />
+                          </span>
+                          <span className="mstat-run-main">
+                            <span className="mstat-run-title">{r.note ? r.note : t('memberstat.runFallback')}</span>
+                            <span className="mstat-run-date">{fmtDateDow(r.run_date, lang)}</span>
+                          </span>
+                          <span className="mstat-run-right">
+                            <span className="mstat-run-mi">{fmtMiles(r.distance_mi)} mi</span>
+                            <span className="mstat-run-meta">{metaParts.length ? metaParts.join(' · ') : '—'}</span>
+                          </span>
+                          <span className="mstat-run-cue" aria-hidden="true">
+                            <Icon name="chevronDown" size={15} strokeWidth={2.4} />
+                          </span>
+                        </button>
+                        <div id={runBodyId} className="mstat-run-collapse">
+                          <div className="mstat-run-collapse-inner">
+                            <div className="mstat-run-detail">
+                              {r.note ? <p className="mstat-run-note">{r.note}</p> : null}
+                              {tagList.length ? (
+                                <div className="tag-row">
+                                  {tagList.map((tag) => (
+                                    <span key={tag} className="tag-pill">
+                                      #{tag}
+                                    </span>
+                                  ))}
+                                </div>
+                              ) : null}
+                              <div className="pill-row">
+                                <span className="metric-pill">
+                                  {t('memberstat.distancePill')} <strong>{fmtMiles(r.distance_mi)} mi</strong>
+                                </span>
+                                {hasDur ? (
+                                  <span className="metric-pill">
+                                    {t('memberstat.timePill')} <strong>{fmtDuration(r.duration_sec)}</strong>
+                                  </span>
+                                ) : null}
+                                {pace != null ? (
+                                  <span className="metric-pill">
+                                    {t('home.pace')} <strong>{fmtDuration(pace)} /mi</strong>
+                                  </span>
+                                ) : null}
+                                {hasElev ? (
+                                  <span className="metric-pill">
+                                    {t('home.elevationPill')} <strong>{r.elevation_ft} ft</strong>
+                                  </span>
+                                ) : null}
+                                {hasCal ? (
+                                  <span className="metric-pill">
+                                    {t('home.caloriesPill')} <strong>{r.calories} Cal</strong>
+                                  </span>
+                                ) : null}
+                                {hasHr ? (
+                                  <span className="metric-pill">
+                                    {t('home.heartRatePill')} <strong>{r.heart_rate} bpm</strong>
+                                  </span>
+                                ) : null}
+                              </div>
+                              {r.photo_url ? (
+                                <img className="mstat-run-photo home-week-run-photo" src={r.photo_url} alt="" loading="lazy" />
+                              ) : null}
+                              <div className="record-actions mstat-run-actions">
+                                <button
+                                  type="button"
+                                  className="btn btn-mini btn-accent-soft"
+                                  onClick={() => setFinishRun(r)}
+                                >
+                                  <Icon name="image" size={14} /> {t('mystat.makeFinishCard')}
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="muted small week-accordion-empty">{t('home.weekRunsNoRuns')}</p>
+              )}
             </div>
           </div>
         </div>
@@ -1041,6 +1189,16 @@ export default function HomeTab({
         cancelLabel={t('common.cancel')}
         onConfirm={deleteAnnouncement}
         onClose={() => setAnnToDelete(null)}
+      />
+
+      <FinishCard
+        open={Boolean(finishRun)}
+        run={finishRun}
+        runner={me}
+        t={t}
+        lang={lang}
+        onClose={() => setFinishRun(null)}
+        showToast={showToast}
       />
     </div>
   );

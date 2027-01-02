@@ -3475,6 +3475,120 @@ code {
   }
 }
 
+/* v28 — Personal finish card: 3-design pill switcher + banner toggle */
+.finish-design-toggle.segmented {
+  max-width: 340px;
+}
+
+.finish-design-toggle .segmented-btn {
+  font-weight: 750;
+  letter-spacing: 0.005em;
+  padding: 9px 4px;
+  font-size: 13px;
+}
+
+.finish-banner-toggle.segmented {
+  max-width: 220px;
+  margin-top: 2px;
+}
+
+.finish-banner-toggle .segmented-btn {
+  padding: 6px 6px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+@media (max-width: 380px) {
+  .finish-design-toggle .segmented-btn {
+    font-size: 12px;
+    padding: 8px 2px;
+  }
+}
+
+/* v28 — Home profile card: tappable "This week" summary row + accordion */
+.week-summary-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 2px 4px 2px 0;
+  margin: -2px 0;
+  border-radius: 10px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.week-summary-btn:active {
+  opacity: 0.82;
+}
+
+.week-summary-btn:focus-visible {
+  outline: 2px solid var(--accent-strong, #ef5b3a);
+  outline-offset: 2px;
+}
+
+.week-summary-cue {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: var(--muted);
+  background: var(--surface-2);
+  box-shadow: var(--card-shadow-sm);
+  transition: transform 0.24s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+.week-summary-btn.is-open .week-summary-cue {
+  transform: rotate(180deg);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.week-accordion {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.28s ease;
+  margin-top: -8px;
+}
+
+.week-accordion.is-open {
+  grid-template-rows: 1fr;
+}
+
+.week-accordion-inner {
+  min-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.2s ease, visibility 0s linear 0.28s;
+}
+
+.week-accordion.is-open .week-accordion-inner {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.24s ease 0.04s, visibility 0s;
+}
+
+.week-accordion-body {
+  padding: 8px 2px 2px;
+  border-top: 1px solid var(--border);
+}
+
+.week-accordion-empty {
+  padding: 6px 4px;
+}
+
+.home-week-run-photo {
+  max-width: 100%;
+}
+
 /* ---------------- Toast ---------------- */
 .toast {
   position: fixed;

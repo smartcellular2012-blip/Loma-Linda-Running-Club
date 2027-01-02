@@ -30,6 +30,9 @@ function sb() {
 }
 
 const MEMBER_COLS = 'id,name,role,gender,variant,hair,top_color,pants_color,bg_color,is_live,live_since,is_group_run_admin,created_at';
+// Every group_runs column except the heavy `photos` blob array.
+const GROUP_RUN_COLS =
+  'id,run_date,run_type,title,distance_mi,duration_sec,location,notes,attendee_ids,guest_names,created_by,created_at,updated_at,reactions,comments';
 const DEMO_KEY = 'llrc_demo_db_v1';
 
 function uid() {
@@ -521,12 +524,25 @@ const demoApi = {
   },
 
   // Group Runs (Team Ranking → 그룹런 tab)
+  // Summary rows only — photos are fetched lazily per run via getGroupRunPhotos().
   async getGroupRuns() {
     const db = demoDb();
-    return [...(db.group_runs || [])].sort((a, b) => {
-      if (a.run_date !== b.run_date) return a.run_date < b.run_date ? 1 : -1;
-      return String(b.created_at || '').localeCompare(String(a.created_at || ''));
-    });
+    return [...(db.group_runs || [])]
+      .sort((a, b) => {
+        if (a.run_date !== b.run_date) return a.run_date < b.run_date ? 1 : -1;
+        return String(b.created_at || '').localeCompare(String(a.created_at || ''));
+      })
+      .map(({ photos, ...rest }) => rest);
+  },
+
+  async getGroupRunPhotos(ids) {
+    const db = demoDb();
+    const wanted = new Set((ids || []).filter(Boolean).map(String));
+    const map = {};
+    for (const row of db.group_runs || []) {
+      if (wanted.has(String(row.id))) map[row.id] = Array.isArray(row.photos) ? row.photos.filter(Boolean) : [];
+    }
+    return map;
   },
 
   async addGroupRun(run) {
@@ -906,14 +922,29 @@ const supabaseApi = {
   },
 
   // Group Runs (table: public.group_runs)
+  // Calendar/summary columns only. The `photos` column holds base64 JPEG data URLs
+  // (~17 MB across the table), so it is never requested with the list — photos are
+  // loaded lazily for the selected day (or a single run before editing).
   async getGroupRuns() {
     const { data, error } = await sb()
       .from('group_runs')
-      .select('*')
+      .select(GROUP_RUN_COLS)
       .order('run_date', { ascending: false })
       .order('created_at', { ascending: false });
     if (error) throw error;
     return data || [];
+  },
+
+  async getGroupRunPhotos(ids) {
+    const list = Array.from(new Set((ids || []).filter(Boolean).map(String)));
+    if (!list.length) return {};
+    const { data, error } = await sb().from('group_runs').select('id,photos').in('id', list);
+    if (error) throw error;
+    const map = {};
+    for (const row of data || []) {
+      map[row.id] = Array.isArray(row.photos) ? row.photos.filter(Boolean) : [];
+    }
+    return map;
   },
 
   async addGroupRun(run) {
